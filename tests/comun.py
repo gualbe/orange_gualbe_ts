@@ -35,6 +35,12 @@ _AJUSTES = tempfile.mkdtemp(prefix="orange_gualbe_ts_")
 atexit.register(shutil.rmtree, _AJUSTES, ignore_errors=True)
 set_widget_settings_dir_components(_AJUSTES, "aislado")
 
+# Todas las versiones de Orange, con los mismos bloques: el fork de Orange-Gualbe
+# los hace de hasta 100 000 filas y las fronteras quedarían sin probar
+from Orange.data.table import _FromTableConversion  # noqa: E402
+
+BLOQUE = _FromTableConversion.max_rows_at_once = 5000
+
 import orangecontrib.orange_gualbe_ts as _paquete  # noqa: E402
 
 assert os.path.abspath(_paquete.__file__).startswith(REPO + os.sep), \

@@ -110,6 +110,8 @@ valores de la fila, puede usar los de otras filas. Los desplazamientos
   `PM2_5`), o el nombre exacto entre acentos graves.
 - **Datos que faltan:** no cuentan en las ventanas. Al principio y al final
   de la tabla se calcula con las filas que haya.
+- **En otras tablas:** las variables se recalculan solas al aplicar un modelo
+  a datos nuevos, también detrás de una PCA u otros widgets.
 - **Errores:** cada uno se ve junto a su variable, con el motivo, y las
   demás se calculan.
 - **Definiciones en una tabla:** la entrada y la salida *Variable

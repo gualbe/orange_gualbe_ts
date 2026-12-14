@@ -77,8 +77,18 @@ Antes de tocar widgets, ayuda o empaquetado lee
 - Cada variable lleva un `TimeFeature` en `compute_value`: solo texto y variables,
   nunca datos. Orange convierte las tablas por bloques y `compute_value` no ve las
   filas vecinas, así que `_source_table` busca la tabla completa en las llamadas en
-  curso (`_ArrayConversion.get_columns`). Si Orange cambia eso, lo detecta
+  curso (`_ArrayConversion.get_columns`, importada con protección: sin ella se
+  calcula con lo que llegue). Si Orange cambia eso, lo detecta
   `prueba_fallos_del_original`.
+- Las variables de origen que no están en la tabla (una componente de PCA, otro
+  constructor) se calculan para toda la tabla en **otro hilo** y una vez por
+  conversión (`_derived_columns`). No lo hagas en el mismo hilo: la caché de Orange
+  para `SharedComputeValue` tiene como clave la tabla entera aunque solo guarde un
+  bloque, y devuelve valores de otras filas sin avisar.
+- `Graph.reach` incluye siempre la fila 0: los valores intermedios de
+  `shift(shift(x,7),-7)` están en otras filas.
+- `ConcurrentWidgetMixin` deja cada `TaskState` (con su resultado) como hijo del
+  widget; `_discard` los borra.
 - Con datos nuevos calcula solo; al editar, espera a «Aplicar». Calcula en un hilo
   (`ConcurrentWidgetMixin`) y el botón pasa a «Cancelar».
 - Ajuste `definitions`: lista de diccionarios `{name, expression, meta}`
@@ -88,7 +98,9 @@ Antes de tocar widgets, ayuda o empaquetado lee
 ### Grafo de Dependencias de Variables (`owdependencygraph.py`, `OWDependencyGraph`; `dependencies.py`)
 
 - Entrada «Variable Definitions». `dependencies.py` (sin Qt) saca el grafo con
-  `analyze`, agrupa los retardos y coloca los nodos por capas.
+  `analyze`, agrupa los retardos y coloca los nodos en columnas. Ninguna flecha
+  pasa por detrás de un nodo ajeno: cruza las columnas por huecos reservados
+  (`layout`, `Route`), que comparten las que salen de la misma variable.
 - Dibujo propio con `QGraphicsScene`. `graph_name = "export_scene"`: una propiedad
   que dibuja el grafo entero en otra escena, para guardar la imagen y el informe.
 - La salida `Network` solo existe si Orange3-Network se importa.
@@ -144,7 +156,8 @@ de instalación mencionan `pip install Orange3-Timeseries orange_gualbe_ts`.
 - Falta la comprobación visual del usuario en el lienzo (Form Timeseries + los
   cuatro widgets + Model Evaluation, incluido el orden exógeno).
 - Un `.ows` del add-on TimeFeatures se abre con los widgets nuevos, pero sin sus
-  definiciones: están en un pickle que solo se puede leer con aquel instalado.
+  definiciones: están en un pickle que solo se puede leer con aquel instalado. El
+  widget lo avisa si el título sigue siendo el del original.
 - Mejora natural si se pide: entrada «Exogenous data» (como ARIMA) para dar valores
   futuros reales de las exógenas en vez del «carry forward».
 - Ideas de widgets: relleno/interpolación de huecos, variables de calendario (día de

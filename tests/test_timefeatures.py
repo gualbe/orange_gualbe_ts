@@ -6,10 +6,12 @@
 import math
 import os
 import pickle
+import subprocess
+import sys
 import tempfile
 import tracemalloc
 
-from comun import check, cronometro, fin
+from comun import BLOQUE, REPO, check, cronometro, fin
 
 import numpy as np
 
@@ -196,6 +198,15 @@ def prueba_operadores():
         check(iguales(valor(data, expresion), esperado, 1e-13), expresion)
     check(np.isnan(valor(data, "x > 0")[::17]).all(),
           "comparar un dato que falta da un dato que falta")
+    # lo que dice la ayuda de los datos que faltan en and, or y **
+    falta = tabla({"s": [1, 1], "n": [0, 0], "f": [NAN, NAN]})
+    for expresion, esperado in {
+            "s or f": 1, "n or f": NAN, "f or s": NAN, "n and f": 0,
+            "s and f": NAN, "f and n": NAN, "f ** 0": 1, "1 ** f": 1,
+            "f ** 2": NAN, "5 if s else f": 5, "f if s else 5": NAN,
+            "5 if f else 5": NAN}.items():
+        check(iguales(valor(falta, expresion), [esperado] * 2),
+              f"datos que faltan: {expresion}")
     check(np.isnan(valor(data, "1e308 * 1e308 * y")).all(),
           "un desbordamiento no deja infinitos")
 
@@ -206,6 +217,8 @@ def prueba_sintaxis():
             "": "falta la expresión", "x +": "incompleta", "(x": "paréntesis",
             "x)": "no se esperaba", "2x": "falta un operador",
             "x x": "falta un operador", "x = 2": "==", "x ^ 2": "**",
+            "x \u2212 1": "guion normal", "x \u2013 1": "guion normal",
+            "2 \u00d7 x": "multiplicar", "x[0]": "paréntesis",
             "noexiste + 1": "no existe la variable «noexiste»",
             "media(x, -1, 0)": "no existe la función «media»",
             "mean(x)": "mean(x, inf, sup)", "shift(x)": "shift(x, k)",
@@ -317,6 +330,141 @@ def prueba_dominios_encadenados():
           "una sola fila de una tabla")
 
 
+def prueba_alcance():
+    """Desplazamientos anidados de signo contrario: la fila t depende de x en t,
+    pero pasando por valores intermedios de otras filas."""
+    expresiones = [
+        "shift(shift(x, 7), -7)", "shift(shift(x, -3), 3)",
+        "mean(shift(x, 7), -30, -7)", "mean(shift(x, -7), 1, 7)",
+        "shift(mean(x, -24, -1), 24)", "max(shift(x, -10), 5, 10)",
+        "x - shift(shift(x, 1), -1)", "mean(sd(x, -5, 5), -3, 3)"]
+    for n in (40, 2 * BLOQUE + 2000):
+        data = tabla({"x": rng.randn(n)})
+        nueva, _ = anade(data, {f"v{i}": e for i, e in enumerate(expresiones)})
+        otra = data.transform(nueva.domain)
+        for i, expresion in enumerate(expresiones):
+            bien = nueva.get_column(f"v{i}")
+            check(iguales(otra.get_column(f"v{i}"), bien, atol=1e-12),
+                  f"al aplicar el dominio, {n} filas: {expresion}")
+            filas = [0, 3, n // 2, n - 4, n - 1]
+            variable = nueva.domain[f"v{i}"]
+            check(iguales([variable.compute_value(data[f]) for f in filas],
+                          bien[filas], atol=1e-12),
+                  f"filas sueltas, {n} filas: {expresion}")
+    nueva, _ = anade(data, {"futuro": "shift(x, 7)",
+                            "previa": "mean(futuro, -30, -7)"})
+    check(iguales(data.transform(nueva.domain).X, nueva.X, atol=1e-12),
+          "lo mismo repartido en dos definiciones")
+
+
+def prueba_detras_de_otros_widgets():
+    """Variables que comparten cálculo (`SharedComputeValue`): Orange guarda lo
+    de un bloque con la tabla entera como clave."""
+    from Orange.preprocess import Impute, impute
+    from Orange.projection import PCA
+    from Orange.regression import LinearRegressionLearner, TreeLearner
+
+    def datos(n, semilla):
+        r = np.random.RandomState(semilla)
+        X = r.randn(n, 3) * [1, 5, 9]
+        return Table.from_numpy(
+            Domain([ContinuousVariable(c) for c in "xyz"],
+                   ContinuousVariable("o")), X, X @ [1, .2, .1] + r.randn(n))
+
+    despues = {"m": "mean(PC1, -5, 0)", "s": "shift(PC2, 3) - PC1"}
+    antes = {"a": "mean(x, -9, 0)", "b": "mean(y, -3, 3)"}
+    for n in (BLOQUE, 2 * BLOQUE, 2 * BLOQUE + 2000):
+        entreno, nuevos = datos(n, 1), datos(n, 2)
+
+        # PCA -> Constructor -> modelo
+        pca = PCA(n_components=2)(entreno)
+        con, _ = anade(pca(entreno), despues)
+        bien, _ = anade(pca(nuevos), despues)
+        for dominio in (con.domain, Domain([con.domain["m"], con.domain["s"]])):
+            calculada = nuevos.transform(dominio)
+            for nombre in despues:
+                check(iguales(calculada.get_column(nombre),
+                              bien.get_column(nombre), 1e-9, 1e-9),
+                      f"{nombre} detrás de una PCA, {n} filas")
+        solo = Domain([con.domain["m"]], con.domain.class_var)
+        modelo = LinearRegressionLearner()(con.transform(solo))
+        check(iguales(modelo(nuevos), modelo(bien), 1e-9, 1e-9),
+              f"predicciones detrás de una PCA, {n} filas")
+
+        # Constructor -> PCA -> Constructor: dos niveles de derivadas. La
+        # referencia va paso a paso, siempre con la tabla entera
+        pca = PCA(n_components=2)(anade(entreno, antes)[0])
+        con, _ = anade(pca(anade(entreno, antes)[0]), despues)
+        bien, _ = anade(pca(anade(nuevos, antes)[0]), despues)
+        calculada = nuevos.transform(con.domain)
+        for nombre in ("PC1", "PC2", "m", "s"):
+            check(iguales(calculada.get_column(nombre), bien.get_column(nombre),
+                          1e-9, 1e-9),
+                  f"Constructor, PCA, Constructor: {nombre}, {n} filas")
+
+    # la imputación con un modelo solo le pasa las filas con huecos
+    n = 2 * BLOQUE + 2000
+    data = datos(n, 3)
+    with data.unlocked():
+        data.X[::7, 2] = NAN
+    con, _ = anade(data, {"m": "mean(x, -5, 0)"})
+    metodo = impute.Model(TreeLearner(max_depth=3))
+    imputada = Impute(method=metodo)(con)
+    check(iguales(data.transform(imputada.domain).X, imputada.X, 1e-9, 1e-9),
+          "detrás de una imputación con modelo")
+
+
+def prueba_sin_interioridades_de_orange():
+    """Sin la clase de Orange en la que se busca la tabla completa, los widgets
+    cargan y calculan con lo que reciban."""
+    codigo = """
+import sys; sys.path.insert(0, sys.argv[1])
+import Orange.data.table as T
+conversion = T._ArrayConversion
+del T._ArrayConversion
+import comun, numpy as np
+from Orange.data import ContinuousVariable, Domain, Table
+from orangecontrib.orange_gualbe_ts import timefeatures as tf
+from orangecontrib.orange_gualbe_ts.widgets import owtimefeatures, owdependencygraph
+T._ArrayConversion = conversion
+t = Table.from_numpy(Domain([ContinuousVariable("x")]), np.arange(9.)[:, None])
+d, o = tf.build([("a", "shift(x, -1)")], t.domain)
+r, _ = tf.add_features(t, d, o)
+assert np.array_equal(t.transform(r.domain).X, r.X, equal_nan=True)
+"""
+    proceso = subprocess.run(
+        [sys.executable, "-c", codigo, os.path.join(REPO, "tests")],
+        capture_output=True, text=True)
+    check(proceso.returncode == 0, "sin _ArrayConversion: " + proceso.stderr[-300:])
+
+
+def prueba_coste_del_analisis():
+    data = tabla({"x": rng.randn(10)})
+    anidada = "x"
+    for _ in range(18):
+        anidada = f"1<({anidada})<3"
+    tracemalloc.start()
+    (_, defs), tiempo = cronometro(lambda: anade(data, {"a": anidada}))
+    pico = tracemalloc.get_traced_memory()[1] / 2 ** 20
+    tracemalloc.stop()
+    check(defs["a"].error is None and tiempo < 1 and pico < 10,
+          f"18 comparaciones encadenadas y anidadas: {tiempo:.2f} s, {pico:.0f} MB")
+    x = data.get_column("x")
+    check(iguales(valor(data, "-1 < x < 0.5 < 2 > x"), (-1 < x) & (x < .5)),
+          "comparaciones encadenadas")
+    # una lista larguísima que cuelga de un ciclo
+    ciclo = {"a": "b", "b": "a", "v0": "a"}
+    ciclo.update({f"v{i}": f"v{i - 1} + 1" for i in range(1, 10000)})
+    (lista, orden), tiempo = cronometro(
+        lambda: tf.build(list(ciclo.items())[::-1], data.domain))
+    check(not orden and all(d.error for d in lista) and tiempo < 3,
+          f"10 000 definiciones detrás de un ciclo: {tiempo:.1f} s")
+    errores = {d.name: d.error for d in lista}
+    check("→" in errores["a"] and "→" in errores["b"]
+          and "depende de «a»" in errores["v0"]
+          and "depende de «v7»" in errores["v8"], "y cada una con su motivo")
+
+
 # --------------------------------------------------- nombres y dependencias
 def prueba_nombres():
     data = tabla({"PM2.5": [1, 2, 3], "con espacio": [4, 5, 6],
@@ -415,6 +563,21 @@ def prueba_tipos():
     r, _ = anade(dispersa, {"n": "shift(x, -1) + y"})
     check(iguales(r.get_column("n"), [NAN, 1, 1]), "matriz dispersa")
 
+    # en otra tabla, una categórica numérica puede traer otros valores
+    r, _ = anade(data, {"a": "nivel * 2", "b": "turno == 'tarde'"})
+    for valores, esperado in (((("5", "alto")), [10, NAN, NAN]),
+                              ((), [NAN, NAN, NAN])):
+        otra = Table.from_numpy(
+            Domain([DiscreteVariable("nivel", values=valores),
+                    DiscreteVariable("turno", values=("1", "2"))]),
+            np.array([[0, 0], [1, 1], [NAN, NAN]]) if valores
+            else np.array([[NAN, 0], [NAN, 1], [NAN, NAN]]))
+        calculada = otra.transform(r.domain)
+        check(iguales(np.asarray(calculada.get_column("a"), float), esperado),
+              f"categórica numérica con valores {valores}")
+        check(iguales(calculada.get_column("b"), [0, 0, NAN]),
+              "categórica de texto con valores numéricos")
+
     antes = data.X.copy(), data.metas.copy()
     check(iguales(antes[0], data.X) and (antes[1] == data.metas).any(),
           "no modifica los datos de entrada")
@@ -487,6 +650,18 @@ def prueba_tabla_de_definiciones():
         [["x", "nan"], ["a", "shift(x,-1)"]])
     check(tf.read_definitions(original) == [("x", ""), ("a", "shift(x,-1)")],
           "lee la tabla del add-on original")
+    data = tabla({"x": [1, 2]})
+    lista, _ = tf.build([("a", "x"), ("m", "x * 2", True)], data.domain)
+    con_meta = tf.definitions_table(data.domain, lista)
+    check(tf.read_metas(con_meta) == {"m"} and tf.read_definitions(con_meta)
+          == [("x", ""), ("a", "x"), ("m", "x * 2")],
+          "la tabla dice qué variables son metas")
+    r, _ = tf.add_features(data, *tf.build([("m", "x * 2", True)], data.domain))
+    check(tf.read_metas(tf.definitions_table(r.domain, [])) == {"m"},
+          "también las de un constructor anterior")
+    sin_metas = tf.definitions_table(data.domain, lista[:1])
+    check(len(sin_metas.domain.metas) == 2 and not tf.read_metas(sin_metas),
+          "sin metas, solo las dos columnas")
     try:
         tf.read_definitions(tabla({"Variable": [1]}))
         check(False, "una tabla sin la columna Expression tiene que fallar")
@@ -502,6 +677,8 @@ def prueba_aviso_de_vacias():
     check([d.name for d in vacias] == ["a", "b", "c"], "detecta columnas vacías")
     check("3 filas" in tf.why_empty(vacias[0], 3)
           and "negativo" in tf.why_empty(vacias[1], 3), "y explica por qué")
+    check("1 fila" in tf.why_empty(vacias[0], 1)
+          and "1 filas" not in tf.why_empty(vacias[0], 1), "en singular")
 
 
 # --------------------------------------------------------------- rendimiento

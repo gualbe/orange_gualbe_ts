@@ -3,11 +3,15 @@
 # Part of orange_gualbe_ts. See the LICENSE and NOTICE files for details.
 
 """Constructor de Variables Temporales y Grafo de Dependencias, sin pantalla."""
+import gc
 import importlib.util
 import io
+import os
 import sys
+import tempfile
 import threading
 import unittest
+import weakref
 from collections import namedtuple
 from concurrent.futures import CancelledError
 from unittest.mock import Mock, patch
@@ -28,6 +32,7 @@ from Orange.data import ContinuousVariable, Domain, StringVariable, Table, \
     TimeVariable
 from Orange.regression import LinearRegressionLearner
 from Orange.widgets.tests.base import WidgetTest
+from Orange.widgets.utils.concurrent import TaskState
 from orangecontrib.timeseries import ARIMA, Timeseries, model_evaluation
 from orangecontrib.timeseries.widgets.owtabletotimeseries import \
     OWTableToTimeseries
@@ -185,6 +190,94 @@ class TestConstructor(WidgetTest):
         np.testing.assert_equal(self.columna("a"), [NAN, 7])
         self.assertIn("«y»", str(w.Error.invalid_definitions))
 
+    def teclea(self, texto):
+        """Escribe en el editor como el usuario, si está habilitado."""
+        w = self.widget
+        self.assertTrue(w.editor.isEnabled())
+        w.expression_edit.selectAll()
+        QTest.keyClicks(w.expression_edit, texto)
+
+    def test_editar_cuando_cambia_la_tabla(self):
+        """Lo que se escribe no se pierde aunque llegue, cambie o se quite la
+        tabla de definiciones."""
+        w = self.widget
+        w.definitions = lista(a="x + 1", b="x + 2")
+        self.send_signal(self.entradas.data, self.datos)
+        w._select_row(1)
+        tabla_def = definiciones(("t1", "x"), ("t2", "y"))
+        for i, nueva in enumerate((tabla_def, None, tabla_def)):
+            self.send_signal(self.entradas.definitions, nueva)
+            self.assertEqual(w.name_edit.text(), "b")
+            self.teclea(f"x * {i}")
+            self.assertEqual(w.definitions[1]["expression"], f"x * {i}")
+            self.assertTrue(w.remove_button.isEnabled())
+        self.send_signal(self.entradas.data, tabla(x=[1], z=[2]))
+        self.teclea("x * 9")
+        self.assertEqual(w.definitions, lista(a="x + 1", b="x * 9"))
+        w._remove_definition()
+        self.assertEqual(w.definitions, lista(a="x + 1"))
+
+        # con una de la tabla elegida, el editor enseña la de la tabla nueva
+        w._select_row(2)
+        self.assertEqual(w.name_edit.text(), "t2")
+        self.send_signal(self.entradas.definitions,
+                         definiciones(("t1", "x"), ("otra", "y * 3")))
+        self.assertEqual((w.name_edit.text(), w.expression_edit.text()),
+                         ("otra", "y * 3"))
+        self.assertFalse(w.editor.isEnabled())
+        self.send_signal(self.entradas.definitions,
+                         definiciones(("otra", "y * 4"), ("t1", "x")))
+        self.assertEqual(w.expression_edit.text(), "y * 4")
+
+    def test_abrir_con_definiciones_y_tabla(self):
+        self.widget = w = self.create_widget(
+            OWTimeFeatures, stored_settings={"definitions": lista(a="x")})
+        self.send_signals([(self.entradas.data, self.datos),
+                           (self.entradas.definitions, definiciones(("q", "y")))])
+        self.teclea("x + 5")
+        self.assertEqual(w.definitions, lista(a="x + 5"))
+
+    def test_no_guarda_las_salidas_anteriores(self):
+        w = self.widget
+        w.definitions = lista(a="mean(x, -5, 0)")
+        vivas = []
+        for _ in range(8):
+            self.send_signal(self.entradas.data, tabla(x=np.arange(50.)))
+            vivas.append(weakref.ref(self.salida()))
+        self.process_events()
+        gc.collect()
+        self.assertLessEqual(sum(v() is not None for v in vivas), 2)
+        self.assertLessEqual(len(w.findChildren(TaskState)), 1)
+
+    def test_meta_en_la_tabla(self):
+        w = self.widget
+        w.definitions = lista(a="x", m="x * 2")
+        w.definitions[1]["meta"] = True
+        self.send_signal(self.entradas.data, self.datos)
+        self.salida()
+        otro = self.create_widget(OWTimeFeatures)
+        self.send_signal(self.entradas.data, self.datos, widget=otro)
+        self.send_signal(self.entradas.definitions,
+                         self.get_output(self.salidas.definitions), widget=otro)
+        dominio = self.get_output(self.salidas.data, widget=otro).domain
+        self.assertEqual([v.name for v in dominio.metas], ["m"])
+
+    def test_aviso_de_flujo_del_original(self):
+        w = self.widget
+        aviso = w.Warning.original_workflow
+        self.assertFalse(aviso.is_shown())
+        w.setCaption("Time Features Constructor (1)")
+        self.assertTrue(aviso.is_shown())
+        self.send_signal(self.entradas.data, self.datos)
+        self.assertTrue(aviso.is_shown())
+        self.escribe("a", "x")
+        self.assertFalse(aviso.is_shown())
+        con_definiciones = self.create_widget(
+            OWTimeFeatures, stored_settings={"definitions": lista(a="x")})
+        con_definiciones.setCaption("Time Features Constructor")
+        self.assertFalse(
+            con_definiciones.Warning.original_workflow.is_shown())
+
     def test_tabla_de_definiciones_mala(self):
         self.send_signal(self.entradas.data, self.datos)
         self.send_signal(self.entradas.definitions, self.datos)
@@ -271,6 +364,7 @@ class TestConstructor(WidgetTest):
             w.apply_button.click()
             self.assertTrue(salio.wait(5))
             self.assertIsNone(w.task)
+            self.assertNotIn("definiciones", str(w.Warning.stale_output))
             self.assertEqual(w.apply_button.text(), "Aplicar")
             self.assertIs(self.get_output(self.salidas.data), self.datos)
             # y unos datos nuevos cancelan el cálculo en marcha
@@ -430,6 +524,77 @@ class TestGrafo(WidgetTest):
         w._on_clicked(None)
         self.assertEqual({i.state for i in w.scene.nodes}, {g.NORMAL})
 
+    def cruces(self, escena):
+        """Flechas que pasan por detrás de un nodo que no es suyo, y etiquetas
+        que tapa algún nodo."""
+        nodos = [(i.index, i.mapRectToScene(i.rect)) for i in escena.nodes]
+        malas, tapadas = [], []
+        for item in escena.edges:
+            e = item.edge
+            puntos = [item.mapToScene(item.path.pointAtPercent(i / 150))
+                      for i in range(151)]
+            for indice, caja in nodos:
+                if indice not in (e.source, e.target) \
+                        and any(caja.contains(p) for p in puntos):
+                    malas.append((e.source, e.target, indice))
+                if item.mapRectToScene(item.label_rect).intersects(caja):
+                    tapadas.append((e.source, e.target, indice))
+        return malas, tapadas
+
+    def test_ninguna_flecha_por_detras_de_un_nodo(self):
+        w = self.widget
+        originales = [(v, "") for v in ("Ventas", "Precio", "PM2_5", "Temp")]
+        nombres = [v for v, _ in originales]
+        formas = ["mean({},-6,0)", "sd({0},-6,0)+{0}*max({0},-24,0)-shift({0},-9)",
+                  "max({},-24,0)", "{0}/shift({0},-7)"]
+
+        def derivadas(n):
+            return [(f"d{i + 1}" + "x" * (i % 5 * 4), formas[i % 4].format(
+                nombres[i // 4 % 4])) for i in range(n)]
+
+        rng = np.random.RandomState(1)
+        azar = list(originales)
+        for i in range(60):
+            usa = rng.choice(len(azar), min(len(azar), rng.randint(1, 4)), False)
+            azar.append((f"a{i}", " + ".join(
+                f"shift({azar[j][0]}, {rng.randint(-9, 9)})" for j in usa)))
+        casos = {
+            "13": originales + derivadas(13),
+            "16 y dos más": originales + derivadas(16) + [
+                ("r1", "d1 * 2"), ("r2", "shift(d2xxxx, -1)")],
+            "40": originales + derivadas(40),
+            "retardos": self.retardos(9, nombres),
+            "al azar": azar,
+            "ciclos": originales + derivadas(14) + [
+                ("p", "q + Temp"), ("q", "s - Ventas"), ("s", "p * d1"),
+                ("solo", "solo + 1")],
+            "muchas originales": [(f"o{i}", "") for i in range(50)] + [
+                (f"e{i}", f"o{i} * shift(o{(i * 7) % 50}, -1)")
+                for i in range(50)]}
+        for agrupar in (True, False):
+            w.group_lags = agrupar
+            for nombre, filas in casos.items():
+                self.aristas(*filas)
+                malas, tapadas = self.cruces(w.scene)
+                self.assertEqual(malas, [], nombre)
+                self.assertEqual(tapadas, [], nombre)
+                self.assertEqual(self.cruces(w.export_scene)[0], [], nombre)
+        # al desplegar un grupo
+        w.group_lags = True
+        self.aristas(*self.retardos(20, nombres), ("z", "Temp * Ventas"))
+        for _ in range(2):
+            w._on_double_clicked(next(
+                i for i, n in enumerate(w.shown.nodes) if n.members))
+            self.assertEqual(self.cruces(w.scene), ([], []))
+
+    def test_nombres_largos_parecidos(self):
+        largo = "ALJARAFE-Concentración de partículas en suspensión {} media diaria"
+        self.aristas((largo.format("PM10"), ""), (largo.format("PM2.5"), ""),
+                     (largo.format("de otra cosa bien distinta") + " fin", ""))
+        nombres = [i.name for i in self.widget.scene.nodes]
+        self.assertEqual(len(set(nombres)), 3)
+        self.assertEqual(nombres[0], largo.format("PM10"))
+
     def test_raton(self):
         w = self.widget
         self.aristas(("x", ""), ("a", "shift(x, -1)"))
@@ -482,8 +647,6 @@ class TestGrafo(WidgetTest):
                 w.save_graph()
                 escena = guardar.call_args[0][0]
             self.assertEqual(len(escena.nodes), len(w.shown.nodes))
-            import os
-            import tempfile
             with tempfile.TemporaryDirectory() as carpeta:
                 ruta = os.path.join(carpeta, "grafo.png")
                 PngFormat.write(ruta, escena)
@@ -503,7 +666,11 @@ class TestGrafo(WidgetTest):
         self.send_signal(self.entrada, definiciones(("x", ""), ("a", "x")),
                          widget=otro)
         self.assertEqual(otro._selected_index(), 1)
-        self.create_widget(OWDependencyGraph, stored_settings={"selected_name": 3})
+        for ajustes in ({"selected_name": 3}, {"group_lags": "x"},
+                        {"show_labels": None, "group_lags": 2}):
+            dañado = self.create_widget(OWDependencyGraph, stored_settings=ajustes)
+            self.assertIs(dañado.group_lags, True)
+            self.assertIs(dañado.show_labels, True)
 
     @unittest.skipUnless(CON_NETWORK, "sin Orange3-Network")
     def test_con_network(self):

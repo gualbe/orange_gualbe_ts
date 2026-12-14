@@ -28,7 +28,7 @@ Entradas
 - **Variable Definitions** (opcional): tabla con las columnas ``Variable`` y
   ``Expression``; vale una leída de un fichero. Sus definiciones se añaden a la
   lista, en cursiva y sin poder editarse, mientras la tabla esté conectada. Para
-  modificar una, duplíquela. Las filas sin expresión (o con ``nan``) son
+  modificar una, duplícala. Las filas sin expresión (o con ``nan``) son
   variables originales y no se calculan.
 
 Salidas
@@ -38,11 +38,14 @@ Salidas
   atributos (o en los metadatos, si se marca **"Guardar como meta"**). Se
   conservan la variable objetivo y los metadatos.
 - **Variable Definitions**: tabla con las variables originales y la expresión de
-  las nuevas. Se conecta al **Grafo de Dependencias de Variables**, o se guarda
+  las nuevas. Si alguna se guarda como meta, lleva además una columna ``Meta`` que
+  lo dice (``sí`` o ``no``) y que la entrada del mismo nombre entiende. Se conecta al **Grafo de Dependencias de Variables**, o se guarda
   en un fichero para usarla en otro Constructor.
 
 Las variables nuevas saben recalcularse: si se aplica un modelo a otra tabla
 (con **Predictions**, por ejemplo), se calculan solo con las filas de esa tabla.
+La tabla tiene que llegar entera y en orden: al predecir una fila suelta no hay
+filas anteriores de las que tomar los retardos.
 
 La lista de definiciones
 ------------------------
@@ -141,7 +144,14 @@ Datos que faltan
   Al principio y al final de la tabla se calcula con las filas disponibles. Si
   no hay ningún valor, el resultado es un dato que falta, también en ``count``.
 - En el resto de operaciones, si falta un operando falta el resultado, también
-  al comparar.
+  al comparar (``x > 3`` no es 0: falta). Como en Python, hay tres casos en los que
+  el operando que falta no cuenta, porque el resultado no depende de él:
+
+  - ``and`` y ``or`` se leen **de izquierda a derecha** y se paran en cuanto se
+    sabe el resultado: si ``x`` es 1 y falta ``y``, ``x or y`` es 1, pero
+    ``y or x`` falta.
+  - En ``a if condición else b`` solo cuentan la condición y la rama elegida.
+  - ``x ** 0`` y ``1 ** x`` son 1, aunque falte ``x``.
 - Una operación sin resultado (dividir entre cero, el logaritmo de un número
   negativo, un número demasiado grande) da un dato que falta.
 
@@ -162,10 +172,16 @@ Este widget sustituye al *Time Features Constructor* del add-on TimeFeatures y
 entiende sus expresiones y sus tablas de definiciones. Un flujo hecho con aquel
 se abre con este widget, ya conectado, si TimeFeatures no está instalado, pero
 **con la lista de definiciones vacía**: se guardaron en un formato que solo puede
-leer el add-on original. Para recuperarlas, abra el flujo con TimeFeatures,
-guarde la salida *Variable Definitions* en un fichero y conéctelo a la entrada
+leer el add-on original. **No lo guardes encima del original**, o se perderán. El
+widget avisa si lo reconoce, pero solo puede hacerlo por el título: no lo hará si
+le habías cambiado el nombre en el flujo. Para recuperarlas, abre el flujo con TimeFeatures,
+guarda la salida *Variable Definitions* en un fichero y conéctalo a la entrada
 del mismo nombre.
 
-Los resultados coinciden, salvo donde el original se equivocaba: espacios tras
-las comas, ventanas de una sola fila, valores futuros cada 5000 filas y
-variables aplicadas a otra tabla.
+Los resultados coinciden, con dos excepciones:
+
+- Donde el original se equivocaba: espacios tras las comas, ventanas de una sola
+  fila, valores futuros cada 5000 filas y variables aplicadas a otra tabla.
+- Al comparar un dato que falta. Para el original ``x > 0`` era 0, así que
+  ``x if x > 0 else y`` daba ``y``; aquí el resultado falta. Con ``min(x, y)`` y
+  ``max(x, y)`` dependía del orden de los argumentos; aquí también falta.

@@ -18,18 +18,26 @@ principio del siguiente (van Herk), así que solo intervienen sus propios
 valores y no se pierde precisión con datos grandes.
 """
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from weakref import WeakKeyDictionary
 
 import numpy as np
 import scipy.sparse as sp
 
-from Orange.data import ContinuousVariable, Domain, Instance, RowInstance, \
-    StringVariable, Table
-from Orange.data.table import _ArrayConversion
+from Orange.data import ContinuousVariable, DiscreteVariable, Domain, \
+    Instance, RowInstance, StringVariable, Table
 
 from orangecontrib.timeseries import Timeseries
 
 from orangecontrib.orange_gualbe_ts.expressions import (
     NUMBER, TEXT, Definition, Graph, Names, analyze, has_expression, parse)
+
+try:
+    from Orange.data.table import _ArrayConversion
+    _GET_COLUMNS = _ArrayConversion.get_columns.__code__
+except (ImportError, AttributeError):
+    _GET_COLUMNS = None     # ver _source_table
 
 #: filas que se procesan de una vez en las ventanas (acota la memoria)
 SEGMENT = 1 << 16
@@ -295,25 +303,33 @@ def _text(op, column, param):
 
 # ----------------------------------------------------------- tablas de Orange
 def _numeric_values(variable):
-    """Valores de una categórica como números, o None si alguno no lo es. El
-    lector de CSV toma por categóricas las columnas con pocos valores
-    distintos, aunque sean números."""
-    try:
-        values = [float(value) for value in variable.values]
-    except ValueError:
-        return None
-    return np.array(values) if values and np.all(np.isfinite(values)) else None
+    """Valores de una categórica como números; NaN, los que no lo son."""
+    def number(text):
+        try:
+            value = float(text)
+        except ValueError:
+            return np.nan
+        return value if np.isfinite(value) else np.nan
+    return np.array([number(value) for value in variable.values], dtype=float)
 
 
 def kind_of(variable):
-    if variable.is_string or (variable.is_discrete
-                              and _numeric_values(variable) is None):
+    """Una categórica es numérica si lo son todos sus valores: el lector de CSV
+    toma por categóricas las columnas con pocos valores distintos, aunque sean
+    números."""
+    if variable.is_string:
+        return TEXT
+    if variable.is_discrete and (
+            not variable.values or np.isnan(_numeric_values(variable)).any()):
         return TEXT
     return NUMBER
 
 
-def column_of(data, variable):
-    """Columna de `variable`: números, o textos («» si falta)."""
+def column_of(data, variable, kind):
+    """Columna de `variable`: números o textos («» si falta), según `kind`.
+
+    En otra tabla, una categórica puede tener otros valores: si era numérica,
+    los que no sean un número faltan."""
     variable = data.domain[data.domain.index(variable)]
     column = data.get_column(variable)
     if variable.is_string:
@@ -322,13 +338,13 @@ def column_of(data, variable):
     column = np.asarray(column, dtype=float)
     if not variable.is_discrete:
         return column
-    values = _numeric_values(variable)
+    if not variable.values:
+        return np.full(len(column), "", dtype=object) if kind == TEXT \
+            else np.full(len(column), np.nan)
     missing = np.isnan(column)
     codes = np.where(missing, 0, column).astype(int)
-    if values is not None:
-        return np.where(missing, np.nan, values[codes])
-    if not variable.values:
-        return np.full(len(column), "", dtype=object)
+    if kind == NUMBER:
+        return np.where(missing, np.nan, _numeric_values(variable)[codes])
     column = np.array(variable.values, dtype=object)[codes]
     column[missing] = ""
     return column
@@ -396,13 +412,14 @@ class TimeFeature:
     def __call__(self, data):
         if isinstance(data, Instance):
             return self._instance(data)
-        source, rows = _source_table(data)
+        source, rows, memory = _source_table(data, self.variables)
         if rows is None:
-            return self._compute(source, 0, len(source))
+            return self._compute(source, 0, len(source), memory)
         if not len(rows):
             return np.empty(0)
         first = int(rows.min())
-        return self._compute(source, first, int(rows.max()) + 1)[rows - first]
+        return self._compute(
+            source, first, int(rows.max()) + 1, memory)[rows - first]
 
     def _instance(self, instance):
         if isinstance(instance, RowInstance):
@@ -411,23 +428,23 @@ class TimeFeature:
         table = Table.from_list(instance.domain, [instance])
         return float(self._compute(table, 0, 1)[0])
 
-    def _compute(self, data, first, last):
+    def _compute(self, data, first, last, memory=None):
         """Valores en las filas [first, last) de `data`, leyendo también las
-        filas vecinas que haga falta."""
+        filas vecinas que haga falta. `memory`: ver `_derived_columns`."""
         graph, node, (low, high) = self._compile()
         start = min(max(first + low, 0), first)
         stop = max(min(last + high, len(data)), last)
         variables = {v.name: v for v in self.variables}
         part = data if stop - start == len(data) else data[start:stop]
         out = np.empty(stop - start)
+        derived = _derived_columns(
+            data, [v for v in self.variables if v not in data.domain], memory)
 
         def column(name):
             variable = variables[name]
-            if variable in data.domain:
-                return column_of(part, variable)
-            # derivada de otro widget: que la calcule con toda la tabla
-            whole = data.transform(Domain([], metas=[variable]))
-            return column_of(whole, variable)[start:stop]
+            if variable in derived:
+                return derived[variable][start:stop]
+            return column_of(part, variable, kind_of(variable))
 
         def store(value):
             out[:] = value
@@ -436,33 +453,97 @@ class TimeFeature:
         return out[first - start:last - start]
 
 
-def _source_table(data):
-    """Tabla completa de la que `data` es un bloque, y sus filas.
+_local = threading.local()
+
+
+def _memory_of(conversion):
+    """Diccionario que vive lo que dure una conversión de Orange."""
+    if not hasattr(_local, "memories"):
+        _local.memories = WeakKeyDictionary()
+    return _local.memories.setdefault(conversion, {})
+
+
+def _source_table(data, variables):
+    """Tabla completa de la que sale `data`, las filas de `data` en ella (None
+    si son todas) y la memoria de la conversión en curso (None si no la hay).
 
     `Table.from_table` convierte las tablas grandes por bloques (de 5000 filas
     en Orange 3.40) y `compute_value` solo recibe el bloque: sin las filas
     vecinas, los retardos y ventanas saldrían mal en cada frontera. Orange no
     ofrece otra forma de llegar a la tabla, así que se busca en las llamadas en
-    curso. Si una versión futura cambia eso, se calcula con lo que llega (lo
+    curso. Si lo que llega no es el bloque, sino otra tabla hecha con sus filas
+    (la imputación con un modelo, por ejemplo, solo pasa las que tienen huecos),
+    se reconocen por su identificador.
+
+    Si una versión futura de Orange cambia eso, se calcula con lo que llega (lo
     vigila tests/test_timefeatures.py).
     """
-    rows = None
-    frame = sys._getframe(1)        # pylint: disable=protected-access
-    code = _ArrayConversion.get_columns.__code__
+    rows = memory = None
+    frame = sys._getframe(1) if _GET_COLUMNS is not None else None
     while frame is not None:
-        if frame.f_code is code:
+        if frame.f_code is _GET_COLUMNS:
             names = frame.f_locals
-            source, selection = names.get("source"), names.get("row_indices")
-            if names.get("sourceri") is data and source is not data \
-                    and source is not None and selection is not None:
-                if isinstance(selection, slice):
-                    taken = np.arange(*selection.indices(len(source)))
+            source, block = names.get("source"), names.get("sourceri")
+            if source is not None and block is not None and "self" in names:
+                found = _memory_of(names["self"])
+                if source is data:
+                    memory = found
                 else:
-                    taken = np.arange(len(source))[selection]
-                rows = taken if rows is None else taken[rows]
-                data = source
+                    taken = None
+                    if block is data:
+                        taken = _selected(names.get("row_indices"), len(source))
+                    elif all(v in source.domain or v.compute_value is not None
+                             for v in variables):
+                        taken = _rows_by_id(data, source, found)
+                    if taken is not None:
+                        rows = taken if rows is None else taken[rows]
+                        data, memory = source, found
         frame = frame.f_back
-    return data, rows
+    return data, rows, memory
+
+
+def _selected(selection, length):
+    if isinstance(selection, slice):
+        return np.arange(*selection.indices(length))
+    return None if selection is None else np.arange(length)[selection]
+
+
+def _rows_by_id(data, source, memory):
+    """Filas de `source` que son las de `data`; None si no están todas."""
+    key = "ids", id(source)
+    if key not in memory:
+        order = np.argsort(source.ids, kind="stable")
+        ordered = source.ids[order]
+        unique = len(ordered) > 0 and bool(np.all(np.diff(ordered) > 0))
+        memory[key] = (order, ordered) if unique else None
+    if memory[key] is None:
+        return None
+    order, ordered = memory[key]
+    places = np.minimum(np.searchsorted(ordered, data.ids), len(ordered) - 1)
+    if not np.array_equal(ordered[places], data.ids):
+        return None
+    return order[places]
+
+
+def _derived_columns(data, variables, memory):
+    """{variable: columna} de las que no están en `data` y hay que calcular:
+    son de otros widgets (las componentes de una PCA, otro constructor…).
+
+    Se calculan para toda la tabla, una vez por conversión: `memory` las guarda
+    para los demás bloques. Y en otro hilo, porque Orange guarda por hilo lo que
+    comparten las variables de la conversión en curso, con la tabla completa
+    como clave aunque solo sea de un bloque: en este hilo devolvería los valores
+    de otras filas.
+    """
+    memory = {} if memory is None else memory
+    missing = [v for v in variables if (v, id(data)) not in memory]
+    if missing:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            whole = pool.submit(data.transform, Domain([], metas=missing)).result()
+        for variable in missing:
+            memory[variable, id(data)] = column_of(
+                whole, variable, kind_of(variable))
+    return {v: memory[v, id(data)] for v in variables}
 
 
 def build(definitions, domain):
@@ -585,7 +666,8 @@ def add_features(data, definitions, order, check=None, progress=None):
         return write
 
     evaluate(graph, {node: writer(items) for node, items in targets.items()},
-             lambda name: column_of(data, old[name]), n_rows, check, progress)
+             lambda name: column_of(data, old[name], kind_of(old[name])),
+             n_rows, check, progress)
 
     result = type(data)()
     result.domain = domain
@@ -607,7 +689,8 @@ def why_empty(definition, n_rows):
     """Motivo de que una variable no tenga ningún valor."""
     uses = [u for found in definition.uses.values() for u in found]
     if uses and all(u.low >= n_rows or u.high <= -n_rows for u in uses):
-        return f"el desplazamiento se sale de la tabla, que tiene {n_rows} filas"
+        return "el desplazamiento se sale de la tabla, que tiene " \
+            f"{n_rows} {'fila' if n_rows == 1 else 'filas'}"
     return ("la operación no tiene resultado en ninguna fila: faltan datos, "
             "se divide entre cero, es el logaritmo o la raíz de un negativo…")
 
@@ -615,47 +698,65 @@ def why_empty(definition, n_rows):
 # ------------------------------------------------------- tabla de definiciones
 def definitions_table(domain, definitions):
     """Tabla (Variable, Expression) con las variables de `domain`, sin
-    expresión, y las definiciones válidas."""
+    expresión, y las definiciones válidas. Solo si alguna se guarda como meta
+    lleva una tercera columna, Meta, que lo dice."""
     rows = []
     for variable in domain.variables + domain.metas:
         compute = variable.compute_value
-        rows.append([variable.name, compute.expression
-                     if isinstance(compute, TimeFeature) else ""])
-    rows += [[d.name, d.expression] for d in definitions if d.valid]
+        derived = isinstance(compute, TimeFeature)
+        rows.append([variable.name, compute.expression if derived else "",
+                     float(derived and variable in domain.metas)])
+    rows += [[d.name, d.expression, float(d.meta)]
+             for d in definitions if d.valid]
+    columns = [StringVariable("Variable"), StringVariable("Expression")]
+    if any(row[2] for row in rows):
+        columns.append(DiscreteVariable("Meta", ("no", "sí")))
     result = Table.from_numpy(
-        Domain([], metas=[StringVariable("Variable"),
-                          StringVariable("Expression")]),
-        np.empty((len(rows), 0)), metas=np.array(rows, dtype=object)
-        .reshape(len(rows), 2))
+        Domain([], metas=columns), np.empty((len(rows), 0)),
+        metas=np.array([row[:len(columns)] for row in rows], dtype=object)
+        .reshape(len(rows), len(columns)))
     result.name = "Definiciones de variables"
     return result
+
+
+def _find_column(table, *names):
+    for variable in table.domain.variables + table.domain.metas:
+        if variable.name.strip().lower() in names:
+            return variable
+    return None
+
+
+def _texts(table, variable):
+    column = table.get_column(variable)
+    if variable.is_string:
+        return ["" if v is None or v != v else str(v).strip() for v in column]
+    return ["" if np.isnan(v) else variable.str_val(v).strip()
+            for v in np.asarray(column, dtype=float)]
 
 
 def read_definitions(table):
     """[(nombre, expresión)] de una tabla con esas dos columnas, sean del tipo
     que sean; la expresión es «» en las variables originales. Lanza
     `ValueError` si faltan las columnas."""
-    def find(*names):
-        for variable in table.domain.variables + table.domain.metas:
-            if variable.name.strip().lower() in names:
-                return variable
+    name = _find_column(table, "variable")
+    expression = _find_column(table, "expression", "expresión", "expresion")
+    if name is None or expression is None:
         raise ValueError(
             "La tabla de definiciones necesita las columnas «Variable» y "
             "«Expression».")
-
-    def texts(variable):
-        column = table.get_column(variable)
-        if variable.is_string:
-            return ["" if v is None or v != v else str(v) for v in column]
-        return ["" if np.isnan(v) else variable.str_val(v)
-                for v in np.asarray(column, dtype=float)]
-
-    name, expression = find("variable"), find("expression", "expresión",
-                                              "expresion")
     rows = []
-    for variable, text in zip(texts(name), texts(expression)):
-        variable, text = variable.strip(), text.strip()
+    for variable, text in zip(_texts(table, name), _texts(table, expression)):
         if variable or has_expression(text):
             rows.append((variable, text if has_expression(text) else ""))
     return rows
 
+
+def read_metas(table):
+    """Nombres de las variables que la tabla de definiciones manda a las metas
+    (columna Meta, opcional)."""
+    name, meta = _find_column(table, "variable"), _find_column(table, "meta")
+    if name is None or meta is None:
+        return set()
+    return {variable for variable, text
+            in zip(_texts(table, name), _texts(table, meta))
+            if text.lower() in ("sí", "si", "yes", "true", "1")}

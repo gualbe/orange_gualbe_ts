@@ -33,9 +33,12 @@ from Orange.widgets.widget import OWWidget, Input, Output, Msg
 from orangecontrib.orange_gualbe_ts.expressions import (
     ELEMENTWISE, TEMPORAL, ExpressionError, Names, expand_batch, uses_text)
 from orangecontrib.orange_gualbe_ts.timefeatures import (
-    add_features, build, definitions_table, read_definitions, why_empty)
+    add_features, build, definitions_table, read_definitions, read_metas,
+    why_empty)
 
 ERROR_COLOR = QColor("#D9534F")
+#: título que conserva un widget al abrir un flujo del add-on TimeFeatures
+ORIGINAL_TITLE = "Time Features Constructor"
 MAX_SHOWN = 5       # variables que se detallan en un mensaje
 
 #: lo que se escribe tras el primer argumento al insertar una función
@@ -141,8 +144,15 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
     class Warning(OWWidget.Warning):
         empty_variables = Msg("Variables sin ningún valor: {}")
         stale_output = Msg(
-            "La lista de definiciones ha cambiado. Pulse 'Aplicar' para "
-            "actualizar la salida.")
+            "La salida no está al día. Pulsa 'Aplicar' para actualizarla.")
+        original_workflow = Msg(
+            "Este flujo es del add-on TimeFeatures y sus definiciones no se "
+            "han podido leer. No lo guardes encima.\n"
+            "Las definiciones solo se pueden leer con TimeFeatures instalado. "
+            "Para recuperarlas, abre el flujo con él, guarda la salida "
+            "'Variable Definitions' en un fichero y conéctalo a la entrada del "
+            "mismo nombre. Si guardas este flujo encima del original, se "
+            "perderán.")
 
     #: [{"name": str, "expression": str, "meta": bool}]
     definitions = Setting([], schema_only=True)
@@ -158,6 +168,8 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         self.analysis = []              # Definition de todas las variables
         self.order = []
         self._calculated = []           # las de la salida actual
+        self._cancelled = []            # tareas canceladas aún en marcha
+        self._caption = ""
         self.names = Names([])
 
         # --- Lista de definiciones ----------------------------------------
@@ -292,15 +304,27 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         self.table_definitions = []
         if table is not None:
             try:
+                metas = read_metas(table)
                 self.table_definitions = [
-                    {"name": name, "expression": expression, "meta": False}
+                    {"name": name, "expression": expression,
+                     "meta": name in metas}
                     for name, expression in read_definitions(table)
                     if expression]
             except ValueError as ex:
                 self.Error.definitions_table(str(ex))
 
     def handleNewSignals(self):
+        # la lista puede cambiar de tamaño y perder la selección: se vuelve a
+        # elegir la misma definición, para que el editor siga siendo el suyo
+        row, rows = self._current_row(), self.model.rows
+        selected = rows[row] if 0 <= row < len(rows) else None
         self._refresh()
+        if selected is not None and selected[2]:
+            names = [r[0] for r in self.model.rows]
+            own = len(self.definitions)
+            row = names.index(selected[0], own) \
+                if selected[0] in names[own:] else min(row, len(names) - 1)
+        self._select_row(max(row, 0))
         self._apply()
 
     # ------------------------------------------------------------------
@@ -391,11 +415,11 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         text, is_error = "", False
         if row >= len(self.definitions):
             text = "Viene de la tabla de definiciones de entrada. " \
-                   "Duplíquela para modificarla."
+                   "Duplícala para modificarla."
         elif row >= 0:
             text, is_error = self.model.states[row]
         elif not self.definitions:
-            text = "Pulse 'Nueva' para definir una variable."
+            text = "Pulsa 'Nueva' para definir una variable."
         self.detail_label.setText(text)
         self.detail_label.setStyleSheet(
             f"color: {ERROR_COLOR.name()}" if is_error else "")
@@ -462,6 +486,7 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
             [(d["name"], d["expression"], i >= own)
              for i, d in enumerate(definitions)], states)
         self.clear_button.setEnabled(bool(self.definitions))
+        self._check_original()
 
         new = list(dict.fromkeys(
             d.name for d in self.analysis if d.error is None and not d.present))
@@ -470,6 +495,18 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         if list(self.variable_model) != items:
             self.variable_model[:] = items
             self.variable_combo.setCurrentIndex(0)
+
+    def setCaption(self, caption):
+        # un flujo del add-on original llega sin sus ajustes, que solo aquel
+        # sabe leer; lo único que lo delata es el título del widget
+        super().setCaption(caption)
+        self._caption = caption
+        self._check_original()
+
+    def _check_original(self):
+        self.Warning.original_workflow(
+            shown=self._caption.startswith(ORIGINAL_TITLE)
+            and not self.definitions and not self.table_definitions)
 
     @staticmethod
     def _state(items):
@@ -556,6 +593,31 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         else:
             self._show_status(self.status_label.text())
 
+    # Cada tarea es un objeto Qt hijo del widget, con su resultado dentro, y
+    # ConcurrentWidgetMixin no las borra: sin esto, el widget guardaría la
+    # salida de todos los cálculos
+    def _on_task_done(self, future):
+        task = self.task
+        super()._on_task_done(future)
+        self._discard(task)
+
+    def cancel(self):
+        task = self.task
+        super().cancel()
+        self._discard(task)
+
+    def _discard(self, task):
+        if task is not None:
+            self._cancelled.append(task)
+        running = []
+        for old in self._cancelled:
+            if old.future is None or old.future.done():
+                old.setParent(None)
+                old.deleteLater()
+            else:       # el hilo todavía la usa: se borrará la próxima vez
+                running.append(old)
+        self._cancelled = running
+
     def on_done(self, result):
         self._send(*result)
 
@@ -575,6 +637,7 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
 
     def onDeleteWidget(self):
         self.shutdown()
+        self._discard(None)
         super().onDeleteWidget()
 
     # ------------------------------------------------------------------
@@ -596,9 +659,12 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         """Ajustes del Time Features Constructor de TimeFeatures-Orange."""
         if "descriptors" not in settings:
             return
+        descriptors = settings.pop("descriptors")
+        if not isinstance(descriptors, (list, tuple)):
+            return
         definitions = clean_definitions([
             {key: getattr(d, key, None) for key in ("name", "expression", "meta")}
-            for d in settings.pop("descriptors") or ()])
+            for d in descriptors])
         # guardaba el shiftBatch y, además, las variables que había generado
         generated = set()
         for definition in definitions:

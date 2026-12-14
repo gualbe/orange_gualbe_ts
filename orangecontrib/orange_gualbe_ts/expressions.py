@@ -149,7 +149,7 @@ _TOKEN = re.compile(r"""
     (?P<space>\s+)
   | (?P<number>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)
   | (?P<name>[^\W\d]\w*)
-  | (?P<quoted>`(?:[^`]|``)+`)
+  | (?P<quoted>`(?:[^`]|``)*`)
   | (?P<text>"[^"]*"|'[^']*')
   | (?P<op>\*\*|//|<=|>=|==|!=|[-+*/%<>(),])
 """, re.VERBOSE)
@@ -164,6 +164,14 @@ _HINTS = {
          "pon el nombre entre acentos graves",
     ";": "los argumentos se separan con comas",
     "&": "usa «and»", "|": "usa «or»",
+    "−": "para restar usa el guion normal «-»",
+    "–": "para restar usa el guion normal «-»",
+    "—": "para restar usa el guion normal «-»",
+    "×": "para multiplicar usa «*»", "·": "para multiplicar usa «*»",
+    "÷": "para dividir usa «/»",
+    "“": "usa comillas rectas", "”": "usa comillas rectas",
+    "«": "usa comillas rectas", "´": "el acento grave es «`»",
+    "[": "solo hay paréntesis: «(» y «)»", "{": "solo hay paréntesis: «(» y «)»",
 }
 
 
@@ -264,24 +272,17 @@ class _Parser:
         while self.kind in ("op", "name") \
                 and _PRECEDENCE.get(self.value, 0) >= minimum:
             op = self.take()[1]
-            right = len(self.code)
             self.binary(_PRECEDENCE[op] + 1)
+            # `a < b < c` es `a < b and b < c`: «chain» compara y vuelve a dejar
+            # `b` en la pila, para no repetir su código
+            chained = 0
+            while op in _COMPARE and self.at(*_COMPARE):
+                self.code.append(("chain", op))
+                chained += 1
+                op = self.take()[1]
+                self.binary(_PRECEDENCE[op] + 1)
             self.code.append(("op", op, 2))
-            if op in _COMPARE and self.at(*_COMPARE):
-                self.chained(right)
-
-    def chained(self, start):
-        """`a < b < c` es `a < b and b < c`."""
-        end = len(self.code) - 1
-        while self.at(*_COMPARE):
-            middle = self.code[start:end]
-            op = self.take()[1]
-            self.code.extend(middle)
-            start = len(self.code)
-            self.binary(_PRECEDENCE[op] + 1)
-            end = len(self.code)
-            self.code.append(("op", op, 2))
-            self.code.append(("op", "and", 2))
+            self.code.extend([("op", "and", 2)] * chained)
 
     def unary(self):
         negative, signs = False, False
@@ -396,6 +397,10 @@ class Graph:
                                       kind=LITERAL))
             elif kind == "ref":
                 stack.append(self._reference(*instruction[1:], resolve))
+            elif kind == "chain":
+                right = stack.pop()
+                stack += [self._operator(instruction[1], (stack.pop(), right)),
+                          right]
             else:
                 _, name, count = instruction
                 args = tuple(stack[len(stack) - count:])
@@ -501,13 +506,17 @@ class Graph:
         return self.add(name, args)
 
     def reach(self):
-        """Por nodo, las filas (primera, última), respecto a t, que necesita."""
+        """Por nodo, las filas (primera, última), respecto a t, que hay que
+        tener delante para calcularlo en t.
+
+        Siempre incluyen la 0: en `shift(shift(x, 7), -7)`, la fila t sale de
+        x en t, pero pasando por el valor intermedio de la fila t-7."""
         reach = []
         for op, args, param in self.nodes:
             low = min((reach[a][0] for a in args), default=0)
             high = max((reach[a][1] for a in args), default=0)
             first, last = _offsets(op, param)
-            reach.append((low + first, high + last))
+            reach.append((min(low + first, 0), max(high + last, 0)))
         return reach
 
 
@@ -609,7 +618,7 @@ class Definition:
 
 
 _BATCH = re.compile(
-    r"\s*shiftBatch\s*\(\s*(?P<ref>[^\W\d]\w*|`(?:[^`]|``)+`)\s*,"
+    r"\s*shiftBatch\s*\(\s*(?P<ref>[^\W\d]\w*|`(?:[^`]|``)*`)\s*,"
     r"\s*(?P<n>[0-9]{1,9})\s*\)\s*\Z")
 
 
@@ -719,20 +728,22 @@ def _sort(definitions, by_name):
     for name in [n for n in by_name if n in left]:
         if by_name[name].error is not None:
             continue
-        # sigue dependencias pendientes hasta repetir una: ahí está el ciclo
+        # sigue dependencias pendientes hasta repetir una, que es el ciclo, o
+        # dar con una ya resuelta; cada variable se visita una sola vez
         path, position, current = [], {}, name
-        while current not in position:
+        while current not in position and by_name[current].error is None:
             position[current] = len(path)
             path.append(current)
             current = next(n for n in needs[current] if n in left)
-        cycle = path[position[current]:]
+        start = position.get(current, len(path))
+        cycle = path[start:]
         shown = cycle + cycle[:1]
         if len(shown) > 6:
             shown = shown[:3] + ["…"] + shown[-2:]
         for member in cycle:
-            if by_name[member].error is None:
-                by_name[member].error = \
-                    "se define a partir de sí misma: " + " → ".join(shown)
-        if name not in cycle:
-            by_name[name].error = f"depende de «{path[1]}», que tiene errores"
+            by_name[member].error = \
+                "se define a partir de sí misma: " + " → ".join(shown)
+        for member, following in zip(path[:start], path[1:] + [current]):
+            by_name[member].error = \
+                f"depende de «{following}», que tiene errores"
     return order

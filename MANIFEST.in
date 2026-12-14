@@ -1,0 +1,3 @@
+# Los tests del sdist necesitan sus utilidades (comun.py).
+recursive-include tests *.py
+global-exclude *.py[cod] __pycache__

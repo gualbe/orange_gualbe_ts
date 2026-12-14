@@ -7,6 +7,7 @@
 # idea and input table it keeps. The implementation is new.
 
 import math
+from collections import Counter
 from html import escape
 
 import numpy as np
@@ -57,6 +58,13 @@ MAX_LISTED = 60
 NORMAL, DIMMED, SOURCE, TARGET, CHOSEN = range(5)
 
 
+def faded(color, background):
+    """`color` casi del color del fondo. En las flechas hace de transparencia:
+    muchas comparten recorrido, y superpuestas se oscurecerían."""
+    return QColor(*(round(0.15 * a + 0.85 * b) for a, b in zip(
+        color.getRgb()[:3], background.getRgb()[:3])))
+
+
 def scale_of(painter):
     return QStyleOptionGraphicsItem.levelOfDetailFromTransform(
         painter.worldTransform())
@@ -65,14 +73,15 @@ def scale_of(painter):
 class NodeItem(QGraphicsItem):
     """Una variable: redondeada si es original y rectangular si es derivada."""
 
-    def __init__(self, index, node, fonts):
+    def __init__(self, index, node, fonts, full_name=False):
         super().__init__()
         self.index = index
         self.node = node
         self.state = NORMAL
         self.fonts = fonts
         (name_font, name_metrics), (small_font, small_metrics) = fonts
-        self.name = name_metrics.elidedText(node.name, Qt.ElideMiddle, MAX_NAME)
+        self.name = node.name if full_name else name_metrics.elidedText(
+            node.name, Qt.ElideMiddle, MAX_NAME)
         detail = node.expression
         if node.members:
             detail = "doble clic para desplegar"
@@ -152,7 +161,7 @@ class EdgeItem(QGraphicsItem):
 
     ARROW = 9.
 
-    def __init__(self, edge, source, target, bends, font, colors):
+    def __init__(self, edge, source, target, route, label_width, font, colors):
         super().__init__()
         self.edge = edge
         self.state = NORMAL
@@ -163,36 +172,48 @@ class EdgeItem(QGraphicsItem):
         start = source.pos() + QPointF(source.size[0] / 2, 0)
         end = target.pos() - QPointF(target.size[0] / 2, 0)
         tail = QPointF(self.ARROW, 0)
-        if source is target:            # se define a partir de sí misma
+        if route is None:               # se define a partir de sí misma
             half = QPointF(0, target.size[1] / 2 - 4)
             start, end, tail = start - half, start + half, -tail
             self.path = QPainterPath(start)
-            self.path.cubicTo(start + QPointF(60, 0), end + QPointF(60, 0),
+            self.path.cubicTo(start + QPointF(50, 0), end + QPointF(50, 0),
                               end - tail)
-        elif end.x() <= start.x():      # vuelve atrás: es parte de un ciclo
-            top = min(start.y(), end.y()) - source.size[1] * 3
-            self.path = QPainterPath(start)
-            self.path.cubicTo(QPointF(start.x() + 70, top),
-                              QPointF(end.x() - 70, top), end - tail)
+            middle = self.path.pointAtPercent(0.5)
         else:
+            points = [QPointF(*point) for point in route.points]
+            middle = QPointF(*route.label)
             self.path = QPainterPath(start)
-            points = [start, *(QPointF(*b) for b in bends), end - tail]
-            for i, (first, last) in enumerate(zip(points, points[1:])):
-                if i % 2:               # cruza el hueco de una capa
-                    self.path.lineTo(last)
-                else:
-                    bend = QPointF(max((last.x() - first.x()) / 2, 10), 0)
+            if route.back:
+                self._polyline([start, *points, end - tail])
+            else:
+                for first, last in zip(points[::2], points[1::2]):
+                    self.path.lineTo(first)
+                    bend = QPointF((last.x() - first.x()) / 2, 0)
                     self.path.cubicTo(first + bend, last - bend, last)
+                if end.x() - tail.x() > points[-1].x():
+                    self.path.lineTo(end - tail)
         side = QPointF(0, self.ARROW * 0.45)
         self.arrow = QPolygonF([end, end - tail - side, end - tail + side])
-        middle = self.path.pointAtPercent(0.6)
-        width = metrics.horizontalAdvance(self.label) + 8
-        self.label_rect = QRectF(middle.x() - width / 2,
+        self.label_rect = QRectF(middle.x() - label_width / 2,
                                  middle.y() - metrics.height() / 2,
-                                 width, metrics.height())
+                                 label_width, metrics.height())
         self.bounds = (self.path.boundingRect() | self.arrow.boundingRect()
                        | self.label_rect).adjusted(-3, -3, 3, 3)
         self.setZValue(0)
+
+    def _polyline(self, points, radius=10.):
+        """Tramos rectos con las esquinas redondeadas."""
+        for before, corner, after in zip(points, points[1:], points[2:]):
+            for other, draw in ((before, self.path.lineTo), (after, None)):
+                way = other - corner
+                length = math.hypot(way.x(), way.y())
+                near = corner + way * (min(radius, length / 2) / length) \
+                    if length else corner
+                if draw is not None:
+                    draw(near)
+                else:
+                    self.path.quadTo(corner, near)
+        self.path.lineTo(points[-1])
 
     def boundingRect(self):
         return self.bounds
@@ -203,6 +224,10 @@ class EdgeItem(QGraphicsItem):
     def paint(self, painter, *_):
         color = {SOURCE: UPSTREAM, TARGET: DOWNSTREAM}.get(self.state, EDGE)
         marked = self.state in (SOURCE, TARGET)
+        text_color = color if marked else self.text_color
+        if self.state == DIMMED:
+            color = faded(color, self.background)
+            text_color = faded(text_color, self.background)
         painter.setPen(QPen(color, 2.2 if marked else 1.3))
         painter.setBrush(Qt.NoBrush)
         painter.drawPath(self.path)
@@ -212,7 +237,7 @@ class EdgeItem(QGraphicsItem):
         if self.label_visible and scale_of(painter) >= DETAIL_SCALE:
             painter.setBrush(self.background)
             painter.drawRect(self.label_rect)
-            painter.setPen(color if marked else self.text_color)
+            painter.setPen(text_color)
             painter.setFont(self.font)
             painter.drawText(self.label_rect, int(Qt.AlignCenter), self.label)
 
@@ -227,13 +252,21 @@ class GraphScene(QGraphicsScene):
         fonts = [(f, QFontMetricsF(f)) for f in (bold, small)]
         self.setBackgroundBrush(QBrush(background))
         self.nodes = [NodeItem(i, n, fonts) for i, n in enumerate(graph.nodes)]
-        places, bends = layout(graph, [item.size for item in self.nodes])
+        # dos nombres largos que recortados quedarían iguales van enteros
+        shown = Counter(item.name for item in self.nodes)
+        self.nodes = [
+            NodeItem(item.index, item.node, fonts, full_name=True)
+            if shown[item.name] > 1 else item for item in self.nodes]
+        metrics = fonts[1][1]
+        widths = [metrics.horizontalAdvance(e.label) + 8 for e in graph.edges]
+        places, routes = layout(
+            graph, [item.size for item in self.nodes], widths)
         for item, place in zip(self.nodes, places):
             item.setPos(*place)
         self.edges = [
-            EdgeItem(e, self.nodes[e.source], self.nodes[e.target], b, fonts[1],
-                     (text_color, background))
-            for e, b in zip(graph.edges, bends)]
+            EdgeItem(e, self.nodes[e.source], self.nodes[e.target], route, width,
+                     fonts[1], (text_color, background))
+            for e, route, width in zip(graph.edges, routes, widths)]
         self.parents, self.children = graph.neighbours()
         self.set_labels_visible(labels)
         for item in self.edges + self.nodes:
@@ -270,9 +303,11 @@ class GraphScene(QGraphicsScene):
     def _set_state(item, state):
         if item.state != state:
             item.state = state
-            item.setOpacity(0.15 if state == DIMMED else 1)
             if isinstance(item, EdgeItem):
-                item.setZValue(1 if state in (SOURCE, TARGET) else 0)
+                item.setZValue(0 if state == DIMMED
+                               else 1 if state in (SOURCE, TARGET) else 0.5)
+            else:
+                item.setOpacity(0.15 if state == DIMMED else 1)
             item.update()
 
 
@@ -392,8 +427,13 @@ class OWDependencyGraph(OWWidget):
 
     def __init__(self):
         super().__init__()
+        # unos ajustes dañados no pueden impedir que se abra el widget
         if not isinstance(self.selected_name, str):
             self.selected_name = ""
+        self.group_lags = self.group_lags if isinstance(self.group_lags, bool) \
+            else True
+        self.show_labels = self.show_labels \
+            if isinstance(self.show_labels, bool) else True
         self.graph = DependencyGraph()      # todas las variables
         self.shown = self.graph             # con los retardos agrupados
         self.expanded = set()
@@ -401,7 +441,7 @@ class OWDependencyGraph(OWWidget):
 
         box = gui.vBox(self.controlArea, "Variable")
         self.variable_combo = ComboBoxSearch(
-            toolTip="Escriba para buscar una variable.")
+            toolTip="Escribe para buscar una variable.")
         self.variable_combo.setMinimumContentsLength(20)
         self.variable_combo.setSizeAdjustPolicy(
             QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -563,11 +603,11 @@ class OWDependencyGraph(OWWidget):
         if index is None:
             nodes = self.graph.nodes
             if not nodes:
-                return "Conecte la tabla de definiciones del Constructor de " \
+                return "Conecta la tabla de definiciones del Constructor de " \
                        "Variables Temporales."
             original = sum(n.original for n in nodes)
             return f"<p>Originales: {original}<br>Derivadas: " \
-                   f"{len(nodes) - original}</p><p>Pinche una variable para ver de cuáles " \
+                   f"{len(nodes) - original}</p><p>Pincha una variable para ver de cuáles " \
                    f"depende y a cuáles alimenta.</p>"
 
         # si es un grupo, con los nombres de las variables que contiene

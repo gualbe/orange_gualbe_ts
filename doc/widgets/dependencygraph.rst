@@ -20,8 +20,8 @@ Salidas
 
 - **Network**: el grafo completo, como red dirigida, para los widgets del add-on
   **Network**. Solo aparece si Orange3-Network está instalado; el resto del
-  widget funciona igual sin él. Si lo instala después que este add-on y la salida
-  no aparece, inicie Orange una vez con la opción ``--force-discovery``.
+  widget funciona igual sin él. Si lo instalas después que este add-on y la salida
+  no aparece, inicia Orange una vez con la opción ``--force-discovery``.
 
 Cómo leer el grafo
 ------------------
@@ -45,18 +45,22 @@ variable que se usa a la que se calcula**, y su etiqueta dice en qué filas:
    * - ``mean [t-24, t]``
      - La media de esa ventana.
 
+Las flechas que saltan columnas las cruzan por los huecos entre variables, sin pasar
+por detrás de ninguna; las que salen de una misma variable comparten recorrido
+hasta separarse.
+
 Un borde rojo discontinuo señala una definición con errores, también las que
 dependen de sí mismas. El aviso del widget da el motivo.
 
 Uso
 ---
 
-- **Pinche una variable** para resaltar, en azul, aquellas de las que depende y,
+- **Pincha una variable** para resaltar, en azul, aquellas de las que depende y,
   en naranja, aquellas a las que alimenta, también a través de otras. El panel
-  de la izquierda las enumera; sus nombres son enlaces. Pinche en el fondo para
+  de la izquierda las enumera; sus nombres son enlaces. Pincha en el fondo para
   quitar la selección.
-- **Busque** una variable escribiendo su nombre en el desplegable.
-- **Acerque o aleje** con la rueda, un pellizco o los botones, y **arrastre**
+- **Busca** una variable escribiendo su nombre en el desplegable.
+- **Acerca o aleja** con la rueda, un pellizco o los botones, y **arrastra**
   para moverse. Doble clic en el fondo, o **"Ajustar"**, muestra el grafo
   completo.
 - **"Agrupar los retardos de cada variable"** reúne en un solo nodo los retardos

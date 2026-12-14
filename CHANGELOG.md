@@ -14,11 +14,14 @@ Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
   - Acepta cualquier tabla. Si entra una serie temporal, sale una serie temporal.
   - Las definiciones también pueden llegar en una tabla, y salen en otra que se
     puede guardar y reutilizar.
+  - Las variables se recalculan bien al aplicar un modelo a otra tabla, sea cual
+    sea su tamaño y también detrás de una PCA u otros widgets.
   - Calcula en segundo plano y se puede cancelar. Con 50 000 filas, 120 retardos
     tardan unas centésimas de segundo.
 - Nuevo widget **Grafo de Dependencias de Variables**: dibuja de qué variables
   depende cada una y en qué filas. Agrupa los retardos, resalta las dependencias
-  de la variable elegida y se guarda como imagen o en el informe. Con
+  de la variable elegida y se guarda como imagen o en el informe. Las flechas
+  nunca pasan por detrás de otra variable. Con
   Orange3-Network instalado ofrece además una salida **Network**.
 - Los dos parten de los widgets *Time Features Constructor* y *Variable
   Dependency Graph* del add-on TimeFeatures, de Alejandro Rivas García y Francesc
