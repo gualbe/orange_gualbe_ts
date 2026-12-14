@@ -39,6 +39,8 @@ try:
 except (ImportError, AttributeError):
     _GET_COLUMNS = None     # ver _source_table
 
+#: apariciones de una fila repetida, de media, entre las que se busca cuál es
+MAX_REPEATED = 50
 #: filas que se procesan de una vez en las ventanas (acota la memoria)
 SEGMENT = 1 << 16
 
@@ -363,6 +365,18 @@ def _add_to_graph(graph, definition, names, nodes):
     return node
 
 
+class RepeatedRowsError(ValueError):
+    def __init__(self, name=None):
+        what = "las variables temporales" if name is None else f"«{name}»"
+        super().__init__(
+            f"no se puede calcular {what} en esta tabla: tiene filas "
+            "repetidas (de una muestra con reemplazo o de unir tablas que se "
+            "solapan) y no se distingue cuáles son las anteriores y las "
+            "siguientes de cada una. Pasa antes la tabla por el Constructor de "
+            "Variables Temporales, con las mismas definiciones, o quita las "
+            "filas repetidas")
+
+
 class TimeFeature:
     """`compute_value` de una variable temporal.
 
@@ -412,14 +426,30 @@ class TimeFeature:
     def __call__(self, data):
         if isinstance(data, Instance):
             return self._instance(data)
-        source, rows, memory = _source_table(data, self.variables)
+        if self._compile()[2] == (0, 0) \
+                and all(v in data.domain for v in self.variables):
+            # sin filas vecinas de por medio, basta con lo que llega
+            return self._compute(data, 0, len(data))
+        source, rows, owner, memory = _source_table(data, self.variables)
         if rows is None:
             return self._compute(source, 0, len(source), memory)
         if not len(rows):
             return np.empty(0)
         first = int(rows.min())
-        return self._compute(
+        values = self._compute(
             source, first, int(rows.max()) + 1, memory)[rows - first]
+        return values if owner is None else self._settle(values, owner, len(data))
+
+    def _settle(self, values, owner, length):
+        """Una fila de la que no se sabe cuál es en la tabla completa trae los
+        valores de todas las que pueden ser (`owner` dice de qué fila es cada
+        uno). Si coinciden, da igual cuál sea; si no, no hay respuesta."""
+        result = np.empty(length)
+        result[owner] = values
+        if not np.allclose(values, result[owner], rtol=1e-9, atol=1e-12,
+                           equal_nan=True):
+            raise RepeatedRowsError(self.definitions[-1][0])
+        return result
 
     def _instance(self, instance):
         if isinstance(instance, RowInstance):
@@ -437,8 +467,8 @@ class TimeFeature:
         variables = {v.name: v for v in self.variables}
         part = data if stop - start == len(data) else data[start:stop]
         out = np.empty(stop - start)
-        derived = _derived_columns(
-            data, [v for v in self.variables if v not in data.domain], memory)
+        missing = [v for v in self.variables if v not in data.domain]
+        derived = _derived_columns(data, missing, memory) if missing else {}
 
         def column(name):
             variable = variables[name]
@@ -457,7 +487,11 @@ _local = threading.local()
 
 
 def _memory_of(conversion):
-    """Diccionario que vive lo que dure una conversión de Orange."""
+    """Diccionario que vive lo que dure una conversión de Orange.
+
+    Orange usa el mismo objeto para convertir todos los bloques, cada uno con
+    sus tablas intermedias, y el `id` de una tabla se repite cuando se libera:
+    lo que se guarde va siempre junto a su tabla (ver `_derived_columns`)."""
     if not hasattr(_local, "memories"):
         _local.memories = WeakKeyDictionary()
     return _local.memories.setdefault(conversion, {})
@@ -465,7 +499,8 @@ def _memory_of(conversion):
 
 def _source_table(data, variables):
     """Tabla completa de la que sale `data`, las filas de `data` en ella (None
-    si son todas) y la memoria de la conversión en curso (None si no la hay).
+    si son todas), de quién es cada una (None si hay una por fila de `data`; ver
+    `TimeFeature._settle`) y la memoria de la conversión en curso (o None).
 
     `Table.from_table` convierte las tablas grandes por bloques (de 5000 filas
     en Orange 3.40) y `compute_value` solo recibe el bloque: sin las filas
@@ -478,28 +513,30 @@ def _source_table(data, variables):
     Si una versión futura de Orange cambia eso, se calcula con lo que llega (lo
     vigila tests/test_timefeatures.py).
     """
-    rows = memory = None
+    rows = owner = memory = None
     frame = sys._getframe(1) if _GET_COLUMNS is not None else None
     while frame is not None:
         if frame.f_code is _GET_COLUMNS:
             names = frame.f_locals
             source, block = names.get("source"), names.get("sourceri")
             if source is not None and block is not None and "self" in names:
-                found = _memory_of(names["self"])
+                found, current = None, _memory_of(names["self"])
                 if source is data:
-                    memory = found
-                else:
-                    taken = None
-                    if block is data:
-                        taken = _selected(names.get("row_indices"), len(source))
-                    elif all(v in source.domain or v.compute_value is not None
-                             for v in variables):
-                        taken = _rows_by_id(data, source, found)
-                    if taken is not None:
-                        rows = taken if rows is None else taken[rows]
-                        data, memory = source, found
+                    memory = current
+                elif block is data:
+                    found = np.arange(len(data)), None
+                elif all(v in source.domain or v.compute_value is not None
+                         for v in variables):
+                    found = _rows_by_id(data, block, current)
+                place = None if found is None else np.arange(len(block)) \
+                    if block is source \
+                    else _selected(names.get("row_indices"), len(source))
+                if place is not None:
+                    taken, belongs = found
+                    rows, owner = _compose(rows, owner, place[taken], belongs)
+                    data, memory = source, current
         frame = frame.f_back
-    return data, rows, memory
+    return data, rows, owner, memory
 
 
 def _selected(selection, length):
@@ -508,21 +545,70 @@ def _selected(selection, length):
     return None if selection is None else np.arange(length)[selection]
 
 
-def _rows_by_id(data, source, memory):
-    """Filas de `source` que son las de `data`; None si no están todas."""
-    key = "ids", id(source)
-    if key not in memory:
-        order = np.argsort(source.ids, kind="stable")
-        ordered = source.ids[order]
-        unique = len(ordered) > 0 and bool(np.all(np.diff(ordered) > 0))
-        memory[key] = (order, ordered) if unique else None
-    if memory[key] is None:
+def _compose(rows, owner, taken, belongs):
+    """Lleva `rows` a otra tabla: su fila i está en `taken[i]` o, si no se sabe
+    cuál es, en las de `taken` en las que `belongs` es i."""
+    if rows is None:
+        return taken, belongs
+    if belongs is None:
+        return taken[rows], owner
+    first = np.searchsorted(belongs, rows, side="left")
+    count = np.searchsorted(belongs, rows, side="right") - first
+    flat = np.repeat(first - np.cumsum(count) + count, count) \
+        + np.arange(count.sum())
+    return taken[flat], np.repeat(
+        np.arange(len(rows)) if owner is None else owner, count)
+
+
+def _rows_by_id(data, block, memory):
+    """Filas de `block` que son las de `data`, y de quién es cada una (None si
+    hay una por fila de `data`). None si alguna no está: es otra tabla, ajena a
+    la conversión.
+
+    Si un identificador se repite en el bloque, se sabe cuál es la fila cuando
+    solo hay una forma de encontrar las de `data` por orden, que es como quedan
+    al elegir unas cuantas. Si hay varias, se dan todas las posibles."""
+    if memory.get("ids", (None,))[0] is not block:
+        order = np.argsort(block.ids, kind="stable")
+        memory["ids"] = block, order, block.ids[order]
+    _, order, ordered = memory["ids"]
+    ids, block = data.ids, block.ids
+    first = np.searchsorted(ordered, ids, side="left")
+    count = np.searchsorted(ordered, ids, side="right") - first
+    if not count.all():
         return None
-    order, ordered = memory[key]
-    places = np.minimum(np.searchsorted(ordered, data.ids), len(ordered) - 1)
-    if not np.array_equal(ordered[places], data.ids):
+    if np.all(count == 1):
+        return order[first], None
+
+    low, high = _leftmost(ids, block), _leftmost(ids[::-1], block[::-1])
+    if low is None:         # en otro orden
+        low, high = np.zeros(len(ids), int), np.full(len(ids), len(block))
+    else:
+        high = len(block) - 1 - high[::-1]
+        if np.array_equal(low, high):
+            return low, None
+    if count.sum() > MAX_REPEATED * len(block):
+        raise RepeatedRowsError()
+    owner = np.repeat(np.arange(len(ids)), count)
+    flat = np.repeat(first - np.cumsum(count) + count, count) \
+        + np.arange(count.sum())
+    taken = order[flat]
+    possible = (low[owner] <= taken) & (taken <= high[owner])
+    return taken[possible], owner[possible]
+
+
+def _leftmost(ids, block):
+    """Primera aparición de `ids`, en orden, dentro de `block`; None si no
+    está."""
+    found, position = [], 0
+    block = block.tolist()
+    try:
+        for value in ids.tolist():
+            position = block.index(value, position) + 1
+            found.append(position - 1)
+    except ValueError:
         return None
-    return order[places]
+    return np.array(found, dtype=int)
 
 
 def _derived_columns(data, variables, memory):
@@ -530,12 +616,17 @@ def _derived_columns(data, variables, memory):
     son de otros widgets (las componentes de una PCA, otro constructor…).
 
     Se calculan para toda la tabla, una vez por conversión: `memory` las guarda
-    para los demás bloques. Y en otro hilo, porque Orange guarda por hilo lo que
+    para los demás bloques, con la tabla, que así no se libera ni deja su `id` a
+    otra. Solo las de la última, para no retener las tablas intermedias de todos
+    los bloques. Y en otro hilo, porque Orange guarda por hilo lo que
     comparten las variables de la conversión en curso, con la tabla completa
     como clave aunque solo sea de un bloque: en este hilo devolvería los valores
     de otras filas.
     """
     memory = {} if memory is None else memory
+    if memory.get("table") is not data:
+        memory.clear()
+        memory["table"] = data
     missing = [v for v in variables if (v, id(data)) not in memory]
     if missing:
         with ThreadPoolExecutor(max_workers=1) as pool:

@@ -3,6 +3,7 @@
 # Part of orange_gualbe_ts. See the LICENSE and NOTICE files for details.
 
 """Cálculo de las variables temporales, sin widgets."""
+import gc
 import math
 import os
 import pickle
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import tracemalloc
+import weakref
 
 from comun import BLOQUE, REPO, check, cronometro, fin
 
@@ -412,6 +414,121 @@ def prueba_detras_de_otros_widgets():
     imputada = Impute(method=metodo)(con)
     check(iguales(data.transform(imputada.domain).X, imputada.X, 1e-9, 1e-9),
           "detrás de una imputación con modelo")
+
+
+def prueba_filas_repetidas():
+    """Con identificadores repetidos no siempre se sabe qué fila de la tabla es
+    la que llega: o sale el valor correcto o un error, nunca otro valor."""
+    from Orange.preprocess import Impute, impute
+    from Orange.regression import SimpleTreeLearner
+
+    def datos(n, semilla):
+        r = np.random.RandomState(semilla)
+        X = r.randn(n, 3)
+        y = X @ [1, .5, -1]
+        X[r.rand(n, 3) < .06] = NAN
+        return Table.from_numpy(
+            Domain([ContinuousVariable(c) for c in "xyz"],
+                   ContinuousVariable("o")), X, y)
+
+    vecinas = {"l": "shift(x, -1)", "m": "mean(y, -6, 0)", "lo": "shift(o, -1)"}
+    sin_vecinas = {"d": "x * 2", "e": "y - d"}
+    metodos = {"media": impute.Average(), "modelo": impute.Model(
+        SimpleTreeLearner(min_instances=10, max_depth=10, seed=0))}
+    for n in (500, 2 * BLOQUE + 300):
+        nuevos = datos(n, 2)
+        r = np.random.RandomState(3)
+        tablas = {
+            "normal": nuevos,
+            "trozos que se solapan": Table.concatenate(
+                (nuevos[:n * 3 // 5], nuevos[n * 2 // 5:])),
+            "dos veces": Table.concatenate((nuevos, nuevos)),
+            "muestra con reemplazo": nuevos[r.randint(0, n, n)]}
+        for definiciones in (vecinas, sin_vecinas):
+            entreno, _ = anade(datos(1000, 1), definiciones)
+            for metodo, como in {"sin imputar": None, **metodos}.items():
+                dominio = Impute(method=como)(entreno).domain if como \
+                    else entreno.domain
+                for nombre, data in tablas.items():
+                    que = f"{nombre}, {n} filas, {metodo}, {list(definiciones)}"
+                    bien = anade(data, definiciones)[0].transform(dominio)
+                    try:
+                        sale = data.transform(dominio)
+                    except tf.RepeatedRowsError as ex:
+                        # solo aquí puede haber duda, y tiene que decir qué hacer
+                        check(nombre in ("dos veces", "muestra con reemplazo")
+                              and metodo == "modelo" and definiciones is vecinas
+                              and "Constructor" in str(ex)
+                              and "repetidas" in str(ex), "error en " + que)
+                    else:
+                        check(iguales(sale.X, bien.X, 1e-9, 1e-9), que)
+
+    # la búsqueda, frente a filas elegidas al azar
+    r = np.random.RandomState(4)
+    for vez in range(400):
+        largo = r.randint(1, 12)
+        bloque = tabla({"x": np.arange(largo)})
+        bloque = bloque[r.randint(0, largo, largo)] if vez % 4 else bloque
+        elegidas = np.flatnonzero(r.rand(largo) < r.rand())
+        filas, de_quien = tf._rows_by_id(bloque[elegidas], bloque, {})
+        if de_quien is None:
+            check(np.array_equal(filas, elegidas), f"filas elegidas, {vez}")
+        else:
+            check(all(e in filas[de_quien == i] for i, e in enumerate(elegidas)),
+                  f"la fila está entre las posibles, {vez}")
+    otra = tabla({"x": np.arange(5)})
+    check(tf._rows_by_id(otra, bloque, {}) is None, "filas de otra tabla")
+    # al encadenar dos búsquedas
+    filas, de_quien = tf._compose(
+        np.array([0, 2, 2]), np.array([0, 0, 1]),
+        np.array([7, 8, 3, 5, 6]), np.array([0, 0, 1, 2, 2]))
+    check(filas.tolist() == [7, 8, 5, 6, 5, 6]
+          and de_quien.tolist() == [0, 0, 0, 0, 1, 1], "filas posibles encadenadas")
+
+
+def prueba_memoria_de_la_conversion():
+    """Lo calculado para una tabla no se sirve a otra que ocupe su dirección,
+    ni se queda al acabar."""
+    data, _ = anade(tabla({"x": np.arange(6.)}), {"a": "x * 2"})
+    variable, memoria = data.domain["a"], {}
+    for valor_ in (1., 2., 3.):
+        cruda = tabla({"x": np.full(4, valor_)})
+        columna = tf._derived_columns(cruda, [variable], memoria)[variable]
+        check(iguales(columna, [2 * valor_] * 4), "columna de su tabla")
+        viva = weakref.ref(cruda)
+        del cruda
+        gc.collect()
+        check(viva() is not None,
+              "mientras se guarda la columna, la tabla sigue viva")
+    check(len([k for k in memoria if isinstance(k, tuple)]) == 1,
+          "solo se guarda lo de la última tabla")
+
+    intermedias = []
+
+    class PorPartes:
+        """Como la imputación con un modelo: transforma tablas intermedias."""
+        InheritEq = True
+
+        def __call__(self, bloque):
+            salida = np.zeros(len(bloque))
+            for paso in range(3):
+                parte = bloque[paso::3]
+                intermedias.append(weakref.ref(parte))
+                salida[paso::3] = parte.transform(
+                    Domain([segunda.domain["b"]])).X[:, 0]
+            return salida
+
+    n = 4 * BLOQUE + 10
+    cruda = tabla({"x": rng.randn(n)})
+    primera, _ = anade(cruda, {"a": "mean(x, -3, 0)"})
+    segunda, _ = anade(primera, {"b": "shift(a, 2) - a"})
+    dominio = Domain([ContinuousVariable("q", compute_value=PorPartes())])
+    check(iguales(cruda.transform(dominio).X[:, 0], segunda.get_column("b"),
+                  atol=1e-12), "cada bloque, con sus columnas")
+    gc.collect()
+    check(not any(t() is not None for t in intermedias)
+          and not len(getattr(tf._local, "memories", ())),
+          "al acabar no queda nada en memoria")
 
 
 def prueba_sin_interioridades_de_orange():

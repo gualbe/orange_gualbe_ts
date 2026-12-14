@@ -14,8 +14,10 @@ Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
   - Acepta cualquier tabla. Si entra una serie temporal, sale una serie temporal.
   - Las definiciones también pueden llegar en una tabla, y salen en otra que se
     puede guardar y reutilizar.
-  - Las variables se recalculan bien al aplicar un modelo a otra tabla, sea cual
-    sea su tamaño y también detrás de una PCA u otros widgets.
+  - Las variables se recalculan al aplicar un modelo a una tabla nueva, también
+    detrás de una PCA, una imputación u otro Constructor. Si la tabla tiene filas
+    repetidas y no se pueden distinguir sus vecinas, sale un error que dice qué
+    hacer, no un valor equivocado.
   - Calcula en segundo plano y se puede cancelar. Con 50 000 filas, 120 retardos
     tardan unas centésimas de segundo.
 - Nuevo widget **Grafo de Dependencias de Variables**: dibuja de qué variables

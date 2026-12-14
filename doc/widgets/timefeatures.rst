@@ -42,10 +42,19 @@ Salidas
   lo dice (``sí`` o ``no``) y que la entrada del mismo nombre entiende. Se conecta al **Grafo de Dependencias de Variables**, o se guarda
   en un fichero para usarla en otro Constructor.
 
-Las variables nuevas saben recalcularse: si se aplica un modelo a otra tabla
-(con **Predictions**, por ejemplo), se calculan solo con las filas de esa tabla.
-La tabla tiene que llegar entera y en orden: al predecir una fila suelta no hay
-filas anteriores de las que tomar los retardos.
+Las variables nuevas saben recalcularse: si se aplica un modelo a una tabla que no
+las tiene (con **Predictions**, por ejemplo), se calculan con las filas de esa tabla,
+también si entre medias hay una PCA, una imputación u otro Constructor. Hay dos
+casos en los que conviene pasar antes la tabla nueva por un Constructor con las
+mismas definiciones:
+
+- **Filas sueltas.** La tabla tiene que llegar entera y en orden. Al predecir una
+  sola fila no hay filas anteriores de las que tomar los retardos, y faltan o se
+  calculan sin ellas.
+- **Filas repetidas** (una muestra con reemplazo de **Data Sampler**, o tablas que
+  se solapan unidas con **Concatenate**), si además el modelo imputa los datos que
+  faltan con otro modelo. A veces no se puede saber cuáles son las vecinas de cada
+  copia: entonces sale un error que lo explica, en vez de un valor dudoso.
 
 La lista de definiciones
 ------------------------

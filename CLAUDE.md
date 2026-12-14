@@ -85,6 +85,10 @@ Antes de tocar widgets, ayuda o empaquetado lee
   conversión (`_derived_columns`). No lo hagas en el mismo hilo: la caché de Orange
   para `SharedComputeValue` tiene como clave la tabla entera aunque solo guarde un
   bloque, y devuelve valores de otras filas sin avisar.
+- Si lo que llega no es el bloque sino otra tabla hecha con sus filas (imputación con
+  modelo), `_rows_by_id` las busca en el bloque por `ids`. Con `ids` repetidos decide
+  por el orden; si aun así hay varias posibles y no dan el mismo valor,
+  `RepeatedRowsError`. Nunca calcules con las que llegan como si fueran la tabla.
 - `Graph.reach` incluye siempre la fila 0: los valores intermedios de
   `shift(shift(x,7),-7)` están en otras filas.
 - `ConcurrentWidgetMixin` deja cada `TaskState` (con su resultado) como hijo del
