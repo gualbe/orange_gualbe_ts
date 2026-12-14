@@ -30,3 +30,9 @@ posterior, Bioinformatics Laboratory, Universidad de Liubliana) y de NumPy y
 SciPy (BSD-3-Clause), que se instalan aparte. El método ``update_learner()`` del
 widget Predicción vía Regresión es una versión breve modificada del de
 ``OWBaseModel`` de Orange3-Timeseries.
+
+Los widgets Constructor de Variables Temporales y Grafo de Dependencias de
+Variables son una reescritura de los del add-on TimeFeatures, de Alejandro Rivas
+García y Francesc Rodríguez Díaz (GPL-3.0 o posterior,
+https://github.com/gualbe/TimeFeatures-Orange), el primero derivado a su vez del
+widget Feature Constructor de Orange.

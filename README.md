@@ -12,14 +12,16 @@
 
 Add-on para [Orange Data Mining](https://orangedatamining.com/) que añade
 la categoría **Utilidades de Series Temporales** al lienzo, con widgets
-para preparar series temporales y para pronosticarlas con cualquier
-modelo de regresión de Orange. Trabaja sobre las series temporales del
+para preparar series temporales, crear variables a partir de ellas y
+pronosticarlas con cualquier modelo de regresión de Orange. Trabaja sobre las series temporales del
 add-on [Orange3-Timeseries](https://orange3-timeseries.readthedocs.io/),
 del que depende.
 
 | Widget | Para qué sirve |
 | --- | --- |
 | **Variables Lag/Lead** | Añade a la tabla copias desplazadas de las variables elegidas: valores de *t-1 … t-T* (pasado) y *t+1 … t+T* (futuro). |
+| **Constructor de Variables Temporales** | Crea variables con expresiones que usan otras filas: `mean(Ventas, -6, 0)`, `Ventas / shift(Ventas, -7) - 1`… |
+| **Grafo de Dependencias de Variables** | Dibuja de qué variables depende cada variable creada, y en qué instantes. |
 | **Predicción vía Regresión** | Pronostica la serie con kNN, Árbol, Regresión Lineal, Bosque Aleatorio… usando sus propios lags. Se compara con ARIMA y VAR en *Model Evaluation*. |
 
 ## Instalación
@@ -37,15 +39,18 @@ pip install orange_gualbe_ts
 ## Flujo de trabajo típico
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/flujo.svg" alt="Flujo en el lienzo de Orange: File, Form Timeseries, Variables Lag/Lead, Predicción vía Regresión con un learner kNN, ARIMA y Model Evaluation">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/flujo.svg" alt="Flujo en el lienzo de Orange: File, Form Timeseries, Constructor de Variables Temporales con su Grafo de Dependencias, Variables Lag/Lead, Predicción vía Regresión con un learner kNN, ARIMA y Model Evaluation">
 </p>
 
-1. **Form Timeseries** convierte la tabla en serie temporal. Los dos
-   widgets solo aceptan series temporales: el lienzo no deja conectar una
-   tabla normal.
-2. **Variables Lag/Lead** añade variables desplazadas en el tiempo, por
+1. **Form Timeseries** convierte la tabla en serie temporal. *Variables
+   Lag/Lead* y *Predicción vía Regresión* solo aceptan series temporales;
+   el *Constructor* acepta cualquier tabla.
+2. **Constructor de Variables Temporales** añade variables calculadas con
+   expresiones. Su salida *Variable Definitions* se conecta al **Grafo de
+   Dependencias de Variables** para ver de dónde sale cada una.
+3. **Variables Lag/Lead** añade variables desplazadas en el tiempo, por
    ejemplo para usarlas después como atributos de cualquier modelo.
-3. **Predicción vía Regresión** recibe la serie y un modelo del panel
+4. **Predicción vía Regresión** recibe la serie y un modelo del panel
    *Model* por su entrada *Learner*. Su salida *Time series model* se
    conecta a **Model Evaluation**, junto con ARIMA o VAR, para comparar
    errores. *Model Evaluation* también necesita la serie, desde Form
@@ -79,6 +84,59 @@ y se ejecutan juntas al pulsar **Aplicar**.
 <p align="center">
   <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_lag_lead.png" alt="Interfaz del widget Variables Lag/Lead" width="400">
 </p>
+
+## Constructor de Variables Temporales
+
+Cada variable nueva es un **nombre** y una **expresión**. Además de los
+valores de la fila, puede usar los de otras filas. Los desplazamientos
+**negativos son pasado** y los **positivos, futuro**.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/ventanas.svg" alt="Ejemplos: shift(Ventas, -1) toma la fila anterior; mean(Ventas, -2, 0), la media de las tres últimas; sum(Ventas, 1, 3) suma las tres siguientes sin contar el dato que falta">
+</p>
+
+| Función temporal | Resultado en la fila *t* |
+| --- | --- |
+| `shift(x, k)` | Valor de la fila *t+k*. |
+| `sum`, `mean`, `min`, `max`, `sd`, `count` `(x, inf, sup)` | Suma, media, mínimo, máximo, desviación típica poblacional y número de valores en la ventana [*t+inf*, *t+sup*], con los dos extremos. |
+| `shiftBatch(x, n)` | Genera *n* variables: de `shift(x, -1)` a `shift(x, -n)`. |
+
+- **Expresiones:** `+ - * / // % **`, comparaciones, `and`, `or`, `not`,
+  `a if condición else b` y funciones como `abs`, `int`, `round`, `sqrt`,
+  `log` o `exp`. No ejecutan código: solo se admiten estos elementos.
+- **Encadenadas:** una variable puede usar otras de la lista, en cualquier
+  orden, y una ventana puede contener otra.
+- **Nombres:** los caracteres especiales se escriben `_` (`PM2.5` es
+  `PM2_5`), o el nombre exacto entre acentos graves.
+- **Datos que faltan:** no cuentan en las ventanas. Al principio y al final
+  de la tabla se calcula con las filas que haya.
+- **Errores:** cada uno se ve junto a su variable, con el motivo, y las
+  demás se calculan.
+- **Definiciones en una tabla:** la entrada y la salida *Variable
+  Definitions* (columnas `Variable` y `Expression`) permiten guardarlas en
+  un fichero y reutilizarlas.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_constructor.png" alt="Interfaz del widget Constructor de Variables Temporales, con una definición errónea señalada en rojo" width="560">
+</p>
+
+## Grafo de Dependencias de Variables
+
+Recibe la tabla *Variable Definitions* del Constructor y dibuja cada
+variable con una flecha desde las que usa. La etiqueta dice en qué filas:
+`t-1`, `t-1, t-5` o `mean [t-24, t]`.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_grafo.png" alt="Grafo con una variable elegida: en azul, aquellas de las que depende; en naranja, las que la usan" width="820">
+</p>
+
+- Al pinchar una variable se resalta de qué depende (azul) y a qué alimenta
+  (naranja), también a través de otras.
+- Los retardos de una misma variable se agrupan en un nodo, que se despliega
+  con doble clic. Así, cientos de variables siguen siendo legibles.
+- Se guarda como imagen y se añade al informe, como otros gráficos de Orange.
+- Con [Orange3-Network](https://github.com/biolab/orange3-network)
+  instalado hay además una salida *Network*. No es necesario para el resto.
 
 ## Predicción vía Regresión
 
@@ -152,6 +210,14 @@ una etiqueta igual al nombre del widget en minúsculas (por ejemplo,
 `.. _variables lag/lead:`). Así la encuentra Orange. La carpeta `_help/`
 es generada y no se versiona.
 
+**Tests.** Son scripts que se ejecutan con el Python de Orange y salen con
+un código distinto de 0 si algo falla:
+
+```bash
+python tests/test_timefeatures.py
+python tests/test_widgets.py
+```
+
 **Imágenes de este README.** Están en `assets/` y se regeneran con:
 
 ```bash
@@ -216,15 +282,21 @@ académico, puedes tomar los metadatos de
 (GitHub ofrece «Cite this repository» con el formato APA o BibTeX), por ejemplo:
 
 > Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales
-> para Orange Data Mining* (versión 0.2.5) [Software]. Zenodo.
+> para Orange Data Mining* (versión 0.3.0) [Software]. Zenodo.
 > https://doi.org/10.5281/zenodo.24144734
 
 **Componentes de terceros.** El add-on depende de Orange Data Mining y de
 Orange3-Timeseries (ambos GPL-3.0 o posterior, Bioinformatics Laboratory,
 Universidad de Liubliana) y de NumPy y SciPy (BSD-3-Clause), que se instalan
 aparte. El método `update_learner()` del widget Predicción vía Regresión es una
-versión breve modificada del de `OWBaseModel` de Orange3-Timeseries; no se ha
-copiado más código de Orange, de Orange3-Timeseries ni de otros proyectos. Los
+versión breve modificada del de `OWBaseModel` de Orange3-Timeseries. El
+Constructor de Variables Temporales y el Grafo de Dependencias de Variables son
+una reescritura de los widgets *Time Features Constructor* y *Variable Dependency
+Graph* del add-on
+[TimeFeatures](https://github.com/gualbe/TimeFeatures-Orange), de Alejandro Rivas
+García y Francesc Rodríguez Díaz (GPL-3.0 o posterior); el primero deriva a su
+vez del *Feature Constructor* de Orange. Orange3-Network (GPL-3.0 o posterior) es
+opcional. No se ha copiado más código de otros proyectos. Los
 iconos de Orange y Orange3-Timeseries que aparecen en los esquemas de este README
 pertenecen a sus autores y se distribuyen bajo GPL-3.0 o posterior como parte de
 esos proyectos.

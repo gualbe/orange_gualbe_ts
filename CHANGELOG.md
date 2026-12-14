@@ -3,6 +3,30 @@
 Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
 [PyPI](https://pypi.org/project/orange-gualbe-ts/).
 
+## 0.3.0 (2026-12-14)
+
+- Nuevo widget **Constructor de Variables Temporales**: crea variables con
+  expresiones que pueden usar otras filas: `shift`, `sum`, `mean`, `count`,
+  `min`, `max` y `sd` en ventanas, y `shiftBatch` para generar varios retardos.
+  - Operadores, comparaciones y funciones matemáticas. Las definiciones pueden
+    usar otras de la lista, en cualquier orden, y las ventanas se pueden anidar.
+  - Cada error se ve junto a su variable, con el motivo; las demás se calculan.
+  - Acepta cualquier tabla. Si entra una serie temporal, sale una serie temporal.
+  - Las definiciones también pueden llegar en una tabla, y salen en otra que se
+    puede guardar y reutilizar.
+  - Calcula en segundo plano y se puede cancelar. Con 50 000 filas, 120 retardos
+    tardan unas centésimas de segundo.
+- Nuevo widget **Grafo de Dependencias de Variables**: dibuja de qué variables
+  depende cada una y en qué filas. Agrupa los retardos, resalta las dependencias
+  de la variable elegida y se guarda como imagen o en el informe. Con
+  Orange3-Network instalado ofrece además una salida **Network**.
+- Los dos parten de los widgets *Time Features Constructor* y *Variable
+  Dependency Graph* del add-on TimeFeatures, de Alejandro Rivas García y Francesc
+  Rodríguez Díaz, rehechos por completo. Leen sus tablas de definiciones, y los
+  flujos hechos con aquel add-on se abren con los widgets nuevos (las
+  definiciones guardadas en el flujo hay que pasarlas en una tabla: lo explica
+  la ayuda).
+
 ## 0.2.5 (2026-11-11)
 
 - Metadatos para Zenodo (`.zenodo.json`): cada release se archiva con DOI.

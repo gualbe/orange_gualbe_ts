@@ -14,7 +14,8 @@ Antes de tocar widgets, ayuda o empaquetado lee
   (en PyPI normalizado como `orange-gualbe-ts`).
 - Categoría: «Utilidades de Series Temporales», color `#3EA6A6`.
 - Dependencias: `Orange3>=3.32.0`, **`Orange3-Timeseries>=0.5.0`** (dependencia
-  dura: usa su clase `Timeseries` y su `OWBaseModel`).
+  dura: usa su clase `Timeseries` y su `OWBaseModel`). Orange3-Network es
+  **opcional** (salida del grafo): Orange.app lo tiene y Orange-Gualbe.app no.
 - Repo público https://github.com/gualbe/orange_gualbe_ts (rama `main`, fuente de
   verdad) · PyPI https://pypi.org/project/orange-gualbe-ts/
 - Ayuda en castellano (`doc/conf.py`: `language = "es"`).
@@ -59,15 +60,52 @@ Antes de tocar widgets, ayuda o empaquetado lee
 - El `RuntimeWarning: subclassing of widget classes is deprecated` viene de
   `OWBaseModel`; no es nuestro.
 
+### Constructor de Variables Temporales (`owtimefeatures.py`, `OWTimeFeatures`)
+
+- Reescritura del *Time Features Constructor* de TimeFeatures-Orange (créditos en
+  `NOTICE` y en las cabeceras). Todo el cálculo está fuera del widget, sin Qt:
+  - `expressions.py`: analizador propio (nada de `eval` ni `ast`) que traduce el
+    texto a una lista cerrada de operaciones; nombres, dependencias, ciclos y
+    mensajes de error por variable (`analyze`). Lo usan los dos widgets.
+  - `timefeatures.py`: ventanas vectorizadas (van Herk: cada ventana es el final de
+    un bloque más el principio del siguiente; sin restar sumas acumuladas, por
+    precisión), `add_features`, lectura y escritura de la tabla de definiciones.
+- Signo: negativo es pasado. Ventana [t+inf, t+sup] con los dos extremos, sin
+  contar los que faltan; sin datos, NaN (también `count`); `sd` poblacional.
+- Entradas «Data» y «Variable Definitions»: los nombres son los del original, para
+  que sus `.ows` conserven los enlaces (`replaces`). No los cambies.
+- Cada variable lleva un `TimeFeature` en `compute_value`: solo texto y variables,
+  nunca datos. Orange convierte las tablas por bloques y `compute_value` no ve las
+  filas vecinas, así que `_source_table` busca la tabla completa en las llamadas en
+  curso (`_ArrayConversion.get_columns`). Si Orange cambia eso, lo detecta
+  `prueba_fallos_del_original`.
+- Con datos nuevos calcula solo; al editar, espera a «Aplicar». Calcula en un hilo
+  (`ConcurrentWidgetMixin`) y el botón pasa a «Cancelar».
+- Ajuste `definitions`: lista de diccionarios `{name, expression, meta}`
+  (`settings_version = 4`; hasta la 3 son del original, que `migrate_settings`
+  convierte). Las que llegan por la tabla no se guardan.
+
+### Grafo de Dependencias de Variables (`owdependencygraph.py`, `OWDependencyGraph`; `dependencies.py`)
+
+- Entrada «Variable Definitions». `dependencies.py` (sin Qt) saca el grafo con
+  `analyze`, agrupa los retardos y coloca los nodos por capas.
+- Dibujo propio con `QGraphicsScene`. `graph_name = "export_scene"`: una propiedad
+  que dibuja el grafo entero en otra escena, para guardar la imagen y el informe.
+- La salida `Network` solo existe si Orange3-Network se importa.
+
 ## Estructura
 
-- `orangecontrib/orange_gualbe_ts/`: `models.py`, `widgets/` (widgets e `icons/`).
+- `orangecontrib/orange_gualbe_ts/`: `models.py`, `expressions.py`,
+  `timefeatures.py`, `dependencies.py`, `widgets/` (widgets e `icons/`).
 - `doc/`: fuentes Sphinx; HTML en `orangecontrib/orange_gualbe_ts/_help/html`
   (ignorado en git).
 - `assets/`: imágenes del README, regenerables con
   `python assets/generar_imagenes.py --capturas`.
-- `tests/`: todavía no hay tests propios; `../orange-hub/scripts/probar.sh` hace al
-  menos la prueba de humo.
+- `tests/`: `test_timefeatures.py` (cálculo, comparado con implementaciones
+  ingenuas) y `test_widgets.py` (los dos widgets nuevos y el flujo con Form
+  Timeseries, Lag/Lead y Predicción). Importan primero `comun.py`, que usa el
+  código del repo y aísla los ajustes de los widgets. Variables Lag/Lead y
+  Predicción vía Regresión aún no tienen tests propios.
 
 ## Pruebas
 
@@ -77,7 +115,8 @@ Antes de tocar widgets, ayuda o empaquetado lee
 ```
 
 Cada `tests/test_*.py` es un script ejecutable con el Python de Orange que sale con
-código distinto de 0 si algo falla. Para el flujo completo, alimentar con la salida
+código distinto de 0 si algo falla. `probar.sh` solo los pasa en Orange.app: pásalos
+también con `/Applications/Orange-Gualbe.app/Contents/MacOS/python`. Para el flujo completo, alimentar con la salida
 real de «Form Timeseries» y probar `orangecontrib.timeseries.functions.model_evaluation()`
 con una mezcla de ARIMA, VAR y `RegressionForecaster`.
 
@@ -102,9 +141,11 @@ de instalación mencionan `pip install Orange3-Timeseries orange_gualbe_ts`.
 
 ## Pendientes conocidos
 
-- Falta la comprobación visual del usuario en el lienzo (Form Timeseries + los dos
-  widgets + Model Evaluation, incluido el orden exógeno).
+- Falta la comprobación visual del usuario en el lienzo (Form Timeseries + los
+  cuatro widgets + Model Evaluation, incluido el orden exógeno).
+- Un `.ows` del add-on TimeFeatures se abre con los widgets nuevos, pero sin sus
+  definiciones: están en un pickle que solo se puede leer con aquel instalado.
 - Mejora natural si se pide: entrada «Exogenous data» (como ARIMA) para dar valores
   futuros reales de las exógenas en vez del «carry forward».
-- Ideas de widgets: ventanas móviles adicionales, relleno/interpolación de huecos,
-  variables de calendario (día de la semana, festivos…).
+- Ideas de widgets: relleno/interpolación de huecos, variables de calendario (día de
+  la semana, festivos…).

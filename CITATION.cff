@@ -4,14 +4,15 @@ type: software
 title: "orange_gualbe_ts: utilidades de series temporales para Orange Data Mining"
 abstract: >-
   Add-on de Orange Data Mining con utilidades para series temporales,
-  construido sobre Orange3-Timeseries: variables desplazadas (lag/lead) y
-  pronóstico de series con cualquier modelo de regresión de Orange,
-  comparable con ARIMA y VAR en Model Evaluation.
+  construido sobre Orange3-Timeseries: variables desplazadas (lag/lead),
+  construcción de variables con expresiones y ventanas temporales, grafo de
+  dependencias entre variables y pronóstico de series con cualquier modelo de
+  regresión de Orange, comparable con ARIMA y VAR en Model Evaluation.
 authors:
   - family-names: "Asencio Cortés"
     given-names: "Gualberto"
-version: "0.2.5"
-date-released: "2026-11-11"
+version: "0.3.0"
+date-released: "2026-12-14"
 license: GPL-3.0-or-later
 doi: "10.5281/zenodo.24144734"
 repository-code: "https://github.com/gualbe/orange_gualbe_ts"
@@ -21,4 +22,5 @@ keywords:
   - "orange3 add-on"
   - "time series"
   - "forecasting"
+  - "feature construction"
   - "Orange3-Timeseries"

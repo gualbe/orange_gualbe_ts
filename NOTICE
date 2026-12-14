@@ -58,7 +58,8 @@ Third-party components
 
 This add-on runs on Orange Data Mining, the Orange3-Timeseries add-on, NumPy
 and SciPy, which are dependencies installed separately and are not included
-in this package:
+in this package. It also uses the Orange3-Network add-on, which is optional,
+if it is installed:
 
 - Orange Data Mining (Orange3), Copyright (C) Bioinformatics Laboratory,
   Faculty of Computer and Information Science, University of Ljubljana.
@@ -68,6 +69,10 @@ in this package:
   Computer and Information Science, University of Ljubljana.
   Licensed under the GNU General Public License, version 3 or later.
   <https://github.com/biolab/orange3-timeseries>
+- Orange3-Network, Copyright (C) Bioinformatics Laboratory, Faculty of
+  Computer and Information Science, University of Ljubljana.
+  Licensed under the GNU General Public License, version 3 or later.
+  <https://github.com/biolab/orange3-network>
 - NumPy, Copyright (C) NumPy Developers.
   Licensed under the BSD 3-Clause License. <https://numpy.org/>
 - SciPy, Copyright (C) SciPy Developers.
@@ -79,8 +84,28 @@ OWRegressionModel.update_learner() in widgets/owregressionmodel.py is a short
 modified version of OWBaseModel.update_learner() from Orange3-Timeseries
 (Copyright (C) Bioinformatics Laboratory, University of Ljubljana,
 GPL-3.0-or-later), changed to handle the case in which no learner is
-connected. No other source code from Orange, Orange3-Timeseries or other
-projects has been copied into this package.
+connected.
+
+The widgets Constructor de Variables Temporales (widgets/owtimefeatures.py,
+with expressions.py and timefeatures.py) and Grafo de Dependencias de
+Variables (widgets/owdependencygraph.py, with dependencies.py) are rewritten
+versions of the Time Features Constructor and Variable Dependency Graph
+widgets of the TimeFeatures add-on, version 1.0.20:
+
+- TimeFeatures (TimeFeatures-Orange), by Alejandro Rivas García and Francesc
+  Rodríguez Díaz.
+  Licensed under the GNU General Public License, version 3 or later.
+  <https://github.com/gualbe/TimeFeatures-Orange>
+  <https://github.com/alervgr/Orange-TimeFeatures>
+
+They keep its expression language, the meaning of its temporal functions, the
+table of definitions and the purpose of both widgets. The Time Features
+Constructor derives in turn from the Feature Constructor widget of Orange
+(Copyright (C) Bioinformatics Laboratory, University of Ljubljana,
+GPL-3.0-or-later). The code was rewritten in 2026 by Gualberto Asencio Cortés.
+
+No other source code from Orange, Orange3-Timeseries or other projects has
+been copied into this package.
 
 The diagrams in the assets/ folder of the repository, which illustrate the
 README and are not included in the distributed package, embed widget icons

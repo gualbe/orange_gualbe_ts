@@ -10,6 +10,9 @@ instalados):
     python assets/generar_imagenes.py              # esquemas SVG
     python assets/generar_imagenes.py --capturas   # + capturas de los widgets
 
+Las capturas usan el código de este repo, aunque el add-on esté instalado, y no
+tocan los ajustes guardados de los widgets.
+
 Los SVG son autocontenidos: los iconos de Orange se incrustan como data
 URI, porque GitHub y PyPI muestran las imágenes como <img> y no cargan
 recursos externos.
@@ -91,46 +94,53 @@ def arrow(x1, y1, x2, y2, color=MUTED, width=2, dash=""):
 
 # ---------------------------------------------------------------- banner
 def banner():
-    w, h = 860, 240
+    w, h = 860, 280
     b = []
-    b.append(f'<circle cx="140" cy="120" r="78" fill="#A9DCDC" stroke="{TEAL}" stroke-width="3"/>')
-    b.append(icon(os.path.join(OUR_ICONS, "category.svg"), 140, 120, 104))
-    b.append(text(260, 92, "orange_gualbe_ts", 46, TEXT, 700, "start"))
-    b.append(text(262, 140, "Utilidades de series temporales para Orange Data Mining",
+    b.append(f'<circle cx="140" cy="140" r="78" fill="#A9DCDC" stroke="{TEAL}" stroke-width="3"/>')
+    b.append(icon(os.path.join(OUR_ICONS, "category.svg"), 140, 140, 104))
+    b.append(text(260, 78, "orange_gualbe_ts", 46, TEXT, 700, "start"))
+    b.append(text(262, 124, "Utilidades de series temporales para Orange Data Mining",
                   21, MUTED, 400, "start"))
-    chips = [("owlagvariables.svg", "Variables Lag/Lead", 220),
-             ("owregressionmodel.svg", "Predicción vía Regresión", 262)]
-    x = 260
-    for fname, label, cw in chips:
-        b.append(rect(x, 172, cw, 42, "#EAF6F6", TEAL, rx=21, sw=1.5))
-        b.append(f'<circle cx="{x + 21}" cy="193" r="16" fill="#A9DCDC"/>')
-        b.append(icon(os.path.join(OUR_ICONS, fname), x + 21, 193, 24))
-        b.append(text(x + 44, 193, label, 16, TEAL_DARK, 600, "start"))
-        x += cw + 16
+    rows = [[("owlagvariables.svg", "Variables Lag/Lead", 200),
+             ("owtimefeatures.svg", "Constructor de Variables Temporales", 326)],
+            [("owdependencygraph.svg", "Grafo de Dependencias de Variables", 320),
+             ("owregressionmodel.svg", "Predicción vía Regresión", 242)]]
+    for row, chips in enumerate(rows):
+        x, y = 260, 176 + row * 50
+        for fname, label, cw in chips:
+            b.append(rect(x, y - 20, cw, 40, "#EAF6F6", TEAL, rx=20, sw=1.5))
+            b.append(f'<circle cx="{x + 20}" cy="{y}" r="15" fill="#A9DCDC"/>')
+            b.append(icon(os.path.join(OUR_ICONS, fname), x + 20, y, 23))
+            b.append(text(x + 42, y, label, 15, TEAL_DARK, 600, "start"))
+            x += cw + 14
     save("banner.svg", svg(w, h, "".join(b),
                            "orange_gualbe_ts: utilidades de series temporales para Orange"))
 
 
 # ---------------------------------------------------------------- flujo
 def flujo():
-    w, h = 960, 470
+    w, h = 960, 560
     R = 30
     data_c = ("#FFD39F", "#D99A4E")
     ts_c = ("#A6D8FF", "#33AAFF")
     model_c = ("#FAC1D9", "#D9799F")
     ours_c = ("#A9DCDC", TEAL)
     nodes = {
-        "file": (90, 200, "File", data_c, orange_icon("Orange.widgets.data", "File.svg")),
-        "form": (250, 200, "Form Timeseries", ts_c,
+        "file": (80, 250, "File", data_c, orange_icon("Orange.widgets.data", "File.svg")),
+        "form": (220, 250, "Form Timeseries", ts_c,
                  orange_icon("orangecontrib.timeseries.widgets", "TableToTimeseries.svg")),
-        "lag": (480, 80, "Variables Lag/Lead", ours_c, os.path.join(OUR_ICONS, "owlagvariables.svg")),
-        "table": (700, 80, "Data Table", data_c, orange_icon("Orange.widgets.data", "Table.svg")),
-        "arima": (480, 225, "ARIMA Model", ts_c,
+        "cons": (430, 150, "Constructor de Variables Temporales", ours_c,
+                 os.path.join(OUR_ICONS, "owtimefeatures.svg")),
+        "graph": (720, 60, "Grafo de Dependencias de Variables", ours_c,
+                  os.path.join(OUR_ICONS, "owdependencygraph.svg")),
+        "lag": (640, 190, "Variables Lag/Lead", ours_c, os.path.join(OUR_ICONS, "owlagvariables.svg")),
+        "table": (840, 190, "Data Table", data_c, orange_icon("Orange.widgets.data", "Table.svg")),
+        "arima": (480, 300, "ARIMA Model", ts_c,
                   orange_icon("orangecontrib.timeseries.widgets", "ARIMA.svg")),
-        "pred": (480, 355, "Predicción vía Regresión", ours_c,
+        "pred": (480, 425, "Predicción vía Regresión", ours_c,
                  os.path.join(OUR_ICONS, "owregressionmodel.svg")),
-        "knn": (250, 385, "kNN (u otro modelo)", model_c, orange_icon("Orange.widgets.model", "KNN.svg")),
-        "eval": (750, 290, "Model Evaluation", ts_c,
+        "knn": (250, 460, "kNN (u otro modelo)", model_c, orange_icon("Orange.widgets.model", "KNN.svg")),
+        "eval": (750, 365, "Model Evaluation", ts_c,
                  orange_icon("orangecontrib.timeseries.widgets", "ModelEvaluation.svg")),
     }
 
@@ -153,14 +163,16 @@ def flujo():
 
     b = []
     b.append(link("file", "form"))
-    b.append(link("form", "lag"))
+    b.append(link("form", "cons", via=((285, 250), (285, 150))))
+    b.append(link("cons", "graph", label=(520, 78, "Variable Definitions")))
+    b.append(link("cons", "lag"))
     b.append(link("lag", "table"))
     b.append(link("form", "arima"))
     b.append(link("form", "pred"))
-    b.append(link("knn", "pred", label=(372, 392, "Learner")))
+    b.append(link("knn", "pred", label=(372, 464, "Learner")))
     b.append(link("arima", "eval"))
     b.append(link("pred", "eval"))
-    b.append(link("form", "eval", via=((400, 150), (590, 150))))
+    b.append(link("form", "eval", via=((400, 235), (610, 235))))
 
     for key, (x, y, label, (fill, stroke), path) in nodes.items():
         if path.startswith(OUR_ICONS):
@@ -171,9 +183,9 @@ def flujo():
         weight = 600 if path.startswith(OUR_ICONS) else 400
         b.append(text(x, y + R + 22, label, 14, TEXT, weight))
 
-    b.append(f'<circle cx="672" cy="440" r="11" fill="none" stroke="{TEAL}" '
+    b.append(f'<circle cx="672" cy="530" r="11" fill="none" stroke="{TEAL}" '
              'stroke-width="2" stroke-dasharray="4 3"/>')
-    b.append(text(690, 440, "widgets de orange_gualbe_ts", 13, MUTED, 400, "start"))
+    b.append(text(690, 530, "widgets de orange_gualbe_ts", 13, MUTED, 400, "start"))
     save("flujo.svg", svg(w, h, "".join(b), "Flujo de trabajo típico en Orange"))
 
 
@@ -267,6 +279,45 @@ def lag_lead():
                   "El mismo valor (15) se desplaza en diagonal; «?» = valor ausente donde no hay dato.",
                   13, MUTED, 400))
     save("lag_lead.svg", svg(w, h, "".join(b), "Qué hace el widget Variables Lag/Lead"))
+
+
+# ---------------------------------------------------------------- ventanas
+def ventanas():
+    w, h = 960, 440
+    valores = [10, 12, 15, 14, 18, 20, None, 23]
+    cw, x0, y0 = 62, 330, 64
+    b = [text(40, y0 + 18, "Ventas", 16, TEXT, 700, "start"),
+         text(40, y0 + 38, "una fila por instante", 12, MUTED, 400, "start"),
+         text(906, y0 + 18, "valor en t", 13, MUTED, 700, "end")]
+    for i, v in enumerate(valores):
+        k, x = i - 4, x0 + i * cw
+        bg, fg = (PAST_BG, PAST_FG) if k < 0 else (FUT_BG, FUT_FG) if k \
+            else ("#E4E9EE", TEXT)
+        b.append(text(x + cw / 2, y0 - 16, "t" if not k else f"t{k:+d}", 13, fg, 700))
+        b.append(rect(x + 2, y0, cw - 4, 36, "#FFFFFF" if v is None else bg,
+                      BORDER if v is None else "none", rx=5))
+        b.append(text(x + cw / 2, y0 + 18, "?" if v is None else str(v), 16,
+                      FAINT if v is None else fg, 700))
+    b.append(text(x0 + 2 * cw, 22, "pasado: desplazamientos negativos", 12, PAST_FG))
+    b.append(text(x0 + 6.5 * cw, 22, "futuro: positivos", 12, FUT_FG))
+    filas = [("shift(Ventas, -1)", [(-1, -1)], "14", "el valor de la fila anterior"),
+             ("mean(Ventas, -2, 0)", [(-2, 0)], "15,67", "media de las 3 últimas filas"),
+             ("max(Ventas, -4, -1)", [(-4, -1)], "15", "máximo, sin contar la fila actual"),
+             ("sum(Ventas, 1, 3)", [(1, 3)], "43", "el dato que falta no cuenta"),
+             ("Ventas / shift(Ventas, -4) - 1", [(-4, -4), (0, 0)], "0,8",
+              "cambio respecto a hace 4 filas")]
+    for fila, (expresion, tramos, valor, nota) in enumerate(filas):
+        y = 146 + fila * 54
+        b.append(f'<line x1="40" y1="{y - 27}" x2="920" y2="{y - 27}" stroke="{BORDER}"/>')
+        b.append(text(40, y - 8, expresion, 15, TEAL_DARK, 700, "start"))
+        b.append(text(40, y + 11, nota, 12, MUTED, 400, "start"))
+        for inf, sup in tramos:
+            x1, x2 = x0 + (inf + 4) * cw + 6, x0 + (sup + 5) * cw - 6
+            b.append(rect(x1, y - 7, x2 - x1, 14, TEAL, "none", rx=7))
+        b.append(text(906, y, valor, 17, TEXT, 700, "end"))
+    b.append(text(w / 2, h - 24, "[t+inf, t+sup] incluye los dos extremos. Al principio y al "
+                  "final de la tabla se calcula con las filas que haya.", 13, MUTED))
+    save("ventanas.svg", svg(w, h, "".join(b), "Ventanas del Constructor de Variables Temporales"))
 
 
 # ---------------------------------------------------------------- predicción
@@ -385,15 +436,26 @@ def prediccion():
 
 # ---------------------------------------------------------------- capturas
 def capturas():
+    import tempfile
+    sys.path.insert(0, ROOT)
+    import orangecontrib
+    orangecontrib.__path__ = [os.path.join(ROOT, "orangecontrib")] + [
+        p for p in orangecontrib.__path__ if not p.startswith(ROOT)]
+    from orangewidget.settings import set_widget_settings_dir_components
+    ajustes = tempfile.TemporaryDirectory()
+    set_widget_settings_dir_components(ajustes.name, "aislado")
     import numpy as np
     from AnyQt.QtWidgets import QApplication
     from AnyQt.QtCore import QItemSelectionModel
+    from AnyQt.QtTest import QTest
     app = QApplication.instance() or QApplication([])
     from Orange.data import Domain, ContinuousVariable, TimeVariable
     from Orange.modelling import KNNLearner
     from orangecontrib.timeseries import Timeseries
     from orangecontrib.orange_gualbe_ts.widgets.owlagvariables import OWLagVariables, PAST, FUTURE
     from orangecontrib.orange_gualbe_ts.widgets.owregressionmodel import OWRegressionModel
+    from orangecontrib.orange_gualbe_ts.widgets.owtimefeatures import OWTimeFeatures
+    from orangecontrib.orange_gualbe_ts.widgets.owdependencygraph import OWDependencyGraph
 
     n = 40
     tv = TimeVariable("Fecha", have_date=1)
@@ -432,6 +494,43 @@ def capturas():
     w2.adjustSize()
     app.processEvents()
     w2.grab().save(os.path.join(ASSETS, "captura_prediccion.png"))
+
+    enviadas = {}
+    w3 = OWTimeFeatures()
+    w3.Outputs.definitions.send = lambda table: enviadas.update(defs=table)
+    w3.definitions = [
+        {"name": nombre, "expression": expresion, "meta": False}
+        for nombre, expresion in [
+            ("media_semana", "mean(Ventas, -7, -1)"),
+            ("cambio", "Ventas / media_semana - 1"),
+            ("sensación", "Temperatura + 0.05 * Humedad"),
+            ("pico_calor", "max(sensación, -6, 0) - shift(sensación, -1)"),
+            ("alerta", "1 if cambio < -0.1 and pico_calor > 2 else 0"),
+            ("lag", "shiftBatch(Ventas, 14)"),
+            ("error", "log(Temperatra)")]]
+    w3.set_data(data)
+    w3.handleNewSignals()
+    while w3.task is not None:
+        app.processEvents()
+    w3._select_row(3)
+    w3.show()
+    app.processEvents()
+    w3.resize(680, 590)
+    QTest.qWait(600)        # que acabe la animación de los mensajes
+    w3.grab().save(os.path.join(ASSETS, "captura_constructor.png"))
+
+    w4 = OWDependencyGraph()
+    w4.set_definitions(enviadas["defs"])
+    w4._select_name("pico_calor")
+    w4.show()
+    app.processEvents()
+    w4.resize(1060, 560)
+    app.processEvents()
+    w4.view.fit()
+    QTest.qWait(600)
+    w4.grab().save(os.path.join(ASSETS, "captura_grafo.png"))
+    for widget in (w, w2, w3, w4):
+        widget.onDeleteWidget()
     print("escritas las capturas")
 
 
@@ -439,6 +538,7 @@ if __name__ == "__main__":
     banner()
     flujo()
     lag_lead()
+    ventanas()
     prediccion()
     if "--capturas" in sys.argv:
         capturas()

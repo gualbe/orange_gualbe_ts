@@ -9,6 +9,8 @@ add-on para Orange Data Mining.
    :caption: Widgets
 
    widgets/lagvariables
+   widgets/timefeatures
+   widgets/dependencygraph
    widgets/regressionmodel
 
 .. toctree::
