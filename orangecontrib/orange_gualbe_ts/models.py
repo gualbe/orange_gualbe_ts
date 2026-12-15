@@ -151,7 +151,9 @@ class RegressionForecaster(_BaseModel):
                 self._unscorable = bool(np.isnan(y).any())
             attrs = list(endog.domain.attributes)
             time_var = getattr(endog, 'time_variable', None)
-            exog_idx = [i for i, v in enumerate(attrs) if v is not time_var]
+            # por igualdad: tras Data Sampler, la variable temporal de la
+            # serie es igual a la del dominio, pero no el mismo objeto
+            exog_idx = [i for i, v in enumerate(attrs) if v != time_var]
             self._exog_vars = [attrs[i] for i in exog_idx]
             X_exog = X_full[:, exog_idx] if exog_idx else \
                 np.zeros((len(y), 0))

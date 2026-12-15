@@ -321,6 +321,22 @@ class TestWidget(WidgetTest):
         x = elegidas.get_column("x")[orden]
         np.testing.assert_array_equal(salida.get_column("x_t-1")[orden],
                                       pd.Series(x).shift(1).to_numpy())
+        # su variable temporal es igual a la del dominio, pero no el mismo
+        # objeto: no es candidata y la salida apunta a la del dominio
+        self.assertNotIn("Fecha", [v.name for v in w.var_model])
+        self.assertIs(salida.time_variable, salida.domain["Fecha"])
+        al_cien = self.create_widget(OWDataSampler, stored_settings={
+            "sampling_type": 0, "sampleSizePercentage": 100,
+            "use_seed": True, "replacement": False, "stratify": False})
+        self.send_signal(al_cien.Inputs.data, forma, widget=al_cien)
+        barajada = self.get_output(al_cien.Outputs.data_sample, widget=al_cien)
+        self.send_signal(self.entrada, barajada)
+        w._apply()
+        salida = self.get_output(self.salida)
+        bien, _ = OWLagVariables._compute(forma, w.operations)
+        self.assertEqual(salida.domain, bien.domain)
+        por_fecha = np.argsort(salida.get_column("Fecha"))
+        np.testing.assert_array_equal(salida.X[por_fecha], bien.X)
 
     def test_instantes_repetidos(self):
         """Dos series apiladas: no hay un orden correcto y lo avisa."""

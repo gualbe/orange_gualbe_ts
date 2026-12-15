@@ -11,7 +11,8 @@ Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
   siguientes en el tiempo. **Repite** los flujos en los que una serie pasa por
   Data Sampler (u otro widget que cambie el orden) antes de Variables Lag/Lead:
   si la columna de tiempo de su entrada no está en orden creciente, el resultado
-  cambia. La salida conserva el orden de las filas de entrada.
+  cambia. La salida conserva el orden, los identificadores y los pesos de las
+  filas de entrada (antes salía ordenada por tiempo y con identificadores nuevos).
 - **Variables Lag/Lead** avisa si hay instantes repetidos (varias series en la
   misma tabla) y si a los datos les falta alguna variable de sus operaciones,
   que antes se saltaba sin decir nada. Ahora cabe en una pantalla de portátil.

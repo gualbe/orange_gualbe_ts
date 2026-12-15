@@ -101,8 +101,9 @@ class OWRegressionModel(OWBaseModel):
             self.Error.no_learner()
             return False
         if self.exog_ar_order > 0:
+            # por igualdad, no identidad (ver RegressionForecaster.fit)
             n_exog = sum(1 for var in self.data.domain.attributes
-                        if var is not self.data.time_variable)
+                        if var != self.data.time_variable)
             self.Warning.no_exog_variables(shown=n_exog == 0)
         return True
 

@@ -205,7 +205,9 @@ class OWLagVariables(OWWidget):
             self.candidates = [
                 var for var in chain(self.data.domain.attributes,
                                      self.data.domain.class_vars)
-                if var is not time_var]
+                # por igualdad: tras Data Sampler, la variable temporal es
+                # igual a la del dominio, pero no el mismo objeto
+                if var != time_var]
         self.var_model[:] = self.candidates
         self.Warning.no_candidate_variables(
             shown=self.data is not None and not self.candidates)
@@ -319,7 +321,7 @@ class OWLagVariables(OWWidget):
             window = op["window"]
             target = past_window if op["direction"] == PAST else future_window
             for var_name in op["variables"]:
-                if var_name not in domain or domain[var_name] is time_var:
+                if var_name not in domain or domain[var_name] == time_var:
                     continue
                 target[var_name] = max(target.get(var_name, 0), window)
 
@@ -379,7 +381,8 @@ class OWLagVariables(OWWidget):
             Timeseries, out_domain, X, Y=None, metas=data.metas, W=data.W,
             ids=data.ids, attributes=dict(data.attributes))
         result.name = data.name
-        result.time_variable = time_var
+        # la del dominio: la que llega puede ser una copia igual
+        result.time_variable = None if time_var is None else domain[time_var]
         return result, n_new
 
     def send_report(self):

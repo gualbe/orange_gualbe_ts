@@ -380,5 +380,41 @@ class TestWidget(WidgetTest):
         np.testing.assert_allclose(self.salida().X, ordenada, rtol=1e-9)
 
 
+    def test_tras_data_sampler(self):
+        """Form Timeseries → Data Sampler (100 %: solo cambia el orden). Su
+        variable temporal es igual a la del dominio, pero no el mismo objeto:
+        no puede entrar como exógena."""
+        from Orange.widgets.data.owdatasampler import OWDataSampler
+        datos = serie()
+        muestra = self.create_widget(OWDataSampler, stored_settings={
+            "sampling_type": 0, "sampleSizePercentage": 100,
+            "use_seed": True, "replacement": False, "stratify": False})
+        self.send_signal(muestra.Inputs.data, datos, widget=muestra)
+        barajada = self.get_output(muestra.Outputs.data_sample, widget=muestra)
+        self.assertFalse(np.all(np.diff(barajada.get_column("Fecha")) > 0))
+
+        w = self.widget
+        self.prepara(ar=2, exog=1)
+        self.send_signal(self.entradas.learner, LinearRegressionLearner())
+        salidas, columnas = [], []
+        for entrada in (datos, barajada):
+            self.send_signal(self.entradas.time_series, entrada)
+            self.assertFalse(w.Warning.active or w.Error.active)
+            salidas.append(self.salida().X.copy())
+            modelo = RegressionForecaster(LinearRegressionLearner(), 2, 1)
+            w.fit_model(modelo, w.data)
+            columnas.append([v.name for v in modelo._domain.attributes])
+        self.assertEqual(columnas[1], columnas[0])
+        self.assertEqual(columnas[0], ["lag1", "lag2", "temp_t-1", "lluvia_t-1"])
+        np.testing.assert_allclose(salidas[1], salidas[0], rtol=1e-9)
+        # el aviso de exógenas tampoco cuenta la variable temporal
+        self.prepara(ar=2, exog=1)
+        sin = barajada.transform(Domain([barajada.domain["Fecha"]],
+                                        barajada.domain.class_vars))
+        self.send_signal(self.entradas.time_series,
+                         Timeseries.from_data_table(sin))
+        self.assertTrue(w.Warning.no_exog_variables.is_shown())
+
+
 if __name__ == "__main__":
     unittest.main()
