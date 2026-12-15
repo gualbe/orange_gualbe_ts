@@ -33,9 +33,21 @@ Antes de tocar widgets, ayuda o empaquetado lee
   operación (`<v>_t-1..t-T` / `<v>_t+1..t+T`), con `get_unique_names` ante
   colisiones. Operaciones repetidas sobre la misma variable y dirección se
   fusionan con el T máximo. Orden fijo: primero las variables no elegidas, luego
-  por cada elegida el bloque `<v>_t-T … <v> … <v>_t+T`. `class_vars=()`. Lista
-  vacía = paso a través. Relleno con `np.nan`.
+  por cada elegida el bloque `<v>_t-T … <v> … <v>_t+T`. `class_vars=()`: el
+  objetivo pasa a ser un atributo (documentado en la ayuda). Lista vacía = paso a
+  través. Relleno con `np.nan`.
+- Desplaza en el **orden del tiempo** (`time_order`, orden estable), no en el de las
+  filas: tras Data Sampler la serie llega desordenada. Las filas salen en el orden
+  de entrada, con sus `ids`, pesos y nombre: la tabla se construye sin
+  `Timeseries.from_numpy(..., time_attr=…)`, que reordenaría.
+- Avisos: `missing_variables` (variables de las operaciones que no están en los
+  datos) y `repeated_times` (instantes repetidos: no hay un orden correcto).
 - Candidatos: `attributes` + `class_vars` sin la variable temporal; las metas no.
+- La variable temporal se compara **por igualdad, nunca con `is`**: tras Data
+  Sampler, `time_variable` es igual a la del dominio pero no el mismo objeto. Vale
+  también para Predicción vía Regresión.
+- Cabe en 700 px de alto (`test_minimum_size` de Orange): las dos listas tienen un
+  tamaño mínimo pequeño.
 - El `Setting` se llama `window_size` (con `window` revienta: ver trampas).
 
 ### Predicción vía Regresión (`owregressionmodel.py`, `OWRegressionModel`; modelo en `models.py`, `RegressionForecaster`)
@@ -57,6 +69,16 @@ Antes de tocar widgets, ayuda o empaquetado lee
   `Warning.no_exog_variables` si no hay exógenas.
 - `update_learner()` está sobrescrito con guarda `if learner is not None` (el
   heredado revienta sin learner conectado).
+- **Sin fuga con huecos**: `fit_model` no usa `interp()` (interpola con el valor
+  siguiente) y ordena la serie por tiempo (`in_time_order`). `RegressionForecaster`
+  rellena los huecos de la serie y de las exógenas solo hacia delante
+  (`fill_forward`); las filas sin objetivo no entrenan y su residuo queda vacío.
+- `model_evaluation` de Orange3-Timeseries interpola la serie entera antes de
+  ajustar: `_raw_values` busca la serie original en la llamada en curso y, si encaja
+  fila a fila, ajusta con ella. Con huecos en el objetivo, `fittedvalues()` lanza un
+  error para que la fila *in-sample* salga «err»: los valores ajustados son más
+  cortos que la serie y `_score_vector` se detendría con un `IndexError` (a VAR le
+  pasa lo mismo, y es de Orange3-Timeseries: no se toca).
 - El `RuntimeWarning: subclassing of widget classes is deprecated` viene de
   `OWBaseModel`; no es nuestro.
 
@@ -91,10 +113,9 @@ Antes de tocar widgets, ayuda o empaquetado lee
   `RepeatedRowsError`. Nunca calcules con las que llegan como si fueran la tabla.
 - `Graph.reach` incluye siempre la fila 0: los valores intermedios de
   `shift(shift(x,7),-7)` están en otras filas.
-- `ConcurrentWidgetMixin` deja cada `TaskState` (con su resultado) como hijo del
-  widget; `_discard` los borra.
 - Con datos nuevos calcula solo; al editar, espera a «Aplicar». Calcula en un hilo
-  (`ConcurrentWidgetMixin`) y el botón pasa a «Cancelar».
+  con `ReleasingConcurrentMixin` (`widgets/_concurrent.py`, fichero común: borra cada
+  `TaskState` con su resultado cuando acaba su hilo) y el botón pasa a «Cancelar».
 - Ajuste `definitions`: lista de diccionarios `{name, expression, meta}`
   (`settings_version = 4`; hasta la 3 son del original, que `migrate_settings`
   convierte). Las que llegan por la tabla no se guardan.
@@ -112,16 +133,24 @@ Antes de tocar widgets, ayuda o empaquetado lee
 ## Estructura
 
 - `orangecontrib/orange_gualbe_ts/`: `models.py`, `expressions.py`,
-  `timefeatures.py`, `dependencies.py`, `widgets/` (widgets e `icons/`).
+  `timefeatures.py`, `dependencies.py`, `widgets/` (widgets, `_concurrent.py` e
+  `icons/`).
 - `doc/`: fuentes Sphinx; HTML en `orangecontrib/orange_gualbe_ts/_help/html`
   (ignorado en git).
 - `assets/`: imágenes del README, regenerables con
   `python assets/generar_imagenes.py --capturas`.
-- `tests/`: `test_timefeatures.py` (cálculo, comparado con implementaciones
-  ingenuas) y `test_widgets.py` (los dos widgets nuevos y el flujo con Form
-  Timeseries, Lag/Lead y Predicción). Importan primero `comun.py`, que usa el
-  código del repo y aísla los ajustes de los widgets. Variables Lag/Lead y
-  Predicción vía Regresión aún no tienen tests propios.
+- `tests/`: uno por widget o núcleo. Importan primero `comun.py`, que usa el código
+  del repo, aísla los ajustes de los widgets y fija los bloques de conversión en
+  5000 filas en las dos apps.
+  - `test_timefeatures.py`: cálculo del Constructor, frente a implementaciones
+    ingenuas.
+  - `test_widgets.py`: Constructor y Grafo, y el flujo con Form Timeseries,
+    Lag/Lead y Predicción.
+  - `test_lagvariables.py`: Lag/Lead frente a `pandas.shift`, orden del tiempo,
+    Data Sampler real, avisos y ajustes al reabrir.
+  - `test_regressionmodel.py`: Predicción frente a un cálculo a mano, sin fuga
+    (también con huecos y dentro de `model_evaluation`), learner, avisos, ajustes y
+    Data Sampler real.
 
 ## Pruebas
 
@@ -140,7 +169,8 @@ con una mezcla de ARIMA, VAR y `RegressionForecaster`.
 
 Iguales en todos salvo el nombre del paquete: `.github/workflows/publish.yml`,
 `.gitignore`, `LICENSE`, `doc/conf.py` (salvo idioma y estáticos), la estructura de
-`pyproject.toml` y la cabecera de `widgets/__init__.py` (`WIDGET_HELP_PATH`). Si un
+`pyproject.toml`, la cabecera de `widgets/__init__.py` (`WIDGET_HELP_PATH`) y
+`widgets/_concurrent.py` (copia del de toolbox). Si un
 cambio toca uno de ellos, dilo en el informe a la coordinadora.
 `../orange-hub/scripts/comparar.sh <ruta>` muestra cuánto difiere.
 
