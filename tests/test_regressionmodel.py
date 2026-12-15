@@ -15,9 +15,10 @@ from Orange.regression import LinearRegressionLearner
 from Orange.widgets.tests.base import WidgetTest
 from orangecontrib.timeseries import ARIMA, VAR, Timeseries, model_evaluation
 
-from orangecontrib.orange_gualbe_ts.models import RegressionForecaster
+from orangecontrib.orange_gualbe_ts.models import RegressionForecaster, \
+    fill_forward
 from orangecontrib.orange_gualbe_ts.widgets.owregressionmodel import \
-    OWRegressionModel
+    OWRegressionModel, in_time_order
 
 NAN = np.nan
 DIA = 86400.
@@ -87,8 +88,9 @@ def a_mano(y, exog, p, q, learner):
 
 class TestModelo(unittest.TestCase):
     def ajusta(self, datos, p, q, learner):
+        """Como lo ajusta el widget."""
         modelo = RegressionForecaster(learner, p, q)
-        modelo.fit(datos.interp())
+        modelo.fit(in_time_order(datos))
         return modelo
 
     def test_frente_a_un_calculo_a_mano(self):
@@ -134,24 +136,66 @@ class TestModelo(unittest.TestCase):
                     self.assertFalse(np.allclose(ajustados[fila + 1:],
                                                  original[fila + 1:]))
 
-    @unittest.expectedFailure
+    def test_rellenar_hacia_delante(self):
+        np.testing.assert_array_equal(
+            fill_forward([NAN, 1, NAN, NAN, 4, NAN]), [NAN, 1, 1, 1, 4, 4])
+        np.testing.assert_array_equal(
+            fill_forward(np.array([[NAN, 2], [3, NAN]])), [[NAN, 2], [3, 2]])
+
     def test_sin_fuga_con_huecos_en_la_serie(self):
-        # FALLO: el widget (OWBaseModel de Orange3-Timeseries, igual que ARIMA
-        # y VAR) rellena los huecos con `interp()`, que interpola con el valor
-        # siguiente. Si falta y(t-1), el lag1 de la fila t es la media de y(t-2)
-        # e y(t): el valor ajustado de t usa y(t). Solo pasa con huecos en el
-        # objetivo, y afecta a los valores ajustados, los residuos y las
-        # métricas de Model Evaluation. Reproducir: serie con y(10) = ?, lags 1,
-        # cambiar y(11) y ver que cambia el valor ajustado de la fila 11.
+        """Con huecos, el valor ajustado de t sigue sin depender de y(t) ni de
+        lo posterior: los huecos se rellenan solo hacia delante."""
         base = serie(30)
         with base.unlocked():
-            base.Y[10] = NAN
-        original = self.ajusta(base, 1, 0, AprendizFijo()).fittedvalues()
-        cambiada = base.copy()
-        with cambiada.unlocked():
-            cambiada.Y[11] += 1000
-        ajustados = self.ajusta(cambiada, 1, 0, AprendizFijo()).fittedvalues()
-        np.testing.assert_allclose(ajustados[10], original[10])
+            base.Y[[10, 17, 18]] = NAN
+            base.X[[5, 12], 1] = NAN
+        for p, q in ((1, 0), (3, 0), (2, 2)):
+            original = self.ajusta(base, p, q, AprendizFijo()).fittedvalues()
+            start = max(p, q) if q else p
+            for t in (11, 12, 19, 25):
+                cambiada = base.copy()
+                with cambiada.unlocked():
+                    cambiada.Y[t:] += 1000
+                    cambiada.X[t:, 1:] -= 1000
+                ajustados = self.ajusta(
+                    cambiada, p, q, AprendizFijo()).fittedvalues()
+                np.testing.assert_allclose(
+                    ajustados[:t - start + 1], original[:t - start + 1],
+                    rtol=1e-12, err_msg=f"p={p} q={q} t={t}")
+        # sin objetivo no hay valor que ajustar ni residuo, pero sí valor
+        # ajustado, con el último valor anterior como retardo
+        modelo = self.ajusta(base, 1, 0, AprendizFijo())
+        y = base.get_column("ventas")
+        self.assertTrue(np.isnan(modelo.residuals(as_table=False)[9]))
+        np.testing.assert_allclose(modelo.fittedvalues()[10], y[9])
+        np.testing.assert_allclose(modelo.fittedvalues()[17], y[16])
+
+    def test_sin_fuga_en_model_evaluation(self):
+        """`model_evaluation` interpola toda la serie: el pronóstico de cada
+        tramo no puede usar valores del propio tramo."""
+        n, pasos = 40, 2
+        pronosticos = {}
+
+        class Anotado(RegressionForecaster):
+            def predict(self, *args, **kwargs):
+                media = super().predict(*args, **kwargs)
+                pronosticos.setdefault(clave, []).append(media[0].copy())
+                return media
+
+        for clave, extra in (("base", 0), ("cambiada", 1000)):
+            datos = serie(n)
+            with datos.unlocked():
+                # hueco justo antes del último tramo: la interpolación lo
+                # rellenaría con su primer valor
+                datos.Y[n - pasos - 1] = NAN
+                datos.Y[n - pasos:] += extra
+            resultado = model_evaluation(
+                datos, [Anotado(AprendizFijo(), 2, 0)], 3, pasos)
+        primero = [p[0] for p in pronosticos.values()]
+        np.testing.assert_allclose(primero[0], primero[1], rtol=1e-12)
+        # con huecos, Model Evaluation no puede puntuar sus valores ajustados
+        self.assertEqual(resultado[2][1:], ["err"] * 7)
+        self.assertNotEqual(resultado[1][1], "err")
 
     def test_ordenes_mayores_que_la_serie(self):
         datos = serie(6)
@@ -170,6 +214,18 @@ class TestModelo(unittest.TestCase):
         self.assertEqual(len(filas), 2 * len(modelos))
         rmse = cabecera.index("RMSE")
         for fila in filas:
+            self.assertTrue(np.isfinite(float(fila[rmse])), fila)
+        # con huecos en el objetivo, sin errores para los demás modelos (VAR,
+        # de Orange3-Timeseries, se detiene con un IndexError por su cuenta)
+        with datos.unlocked():
+            datos.Y[[20, 21, 45]] = NAN
+        resultado = model_evaluation(datos, modelos[:3], 3, 2)
+        # la fila «in-sample» de este modelo sale «err» (Orange le quita el
+        # nombre); las demás, con números
+        filas = resultado[1:]
+        self.assertEqual([f[0] for f in filas][1::2],
+                         ["err (in-sample)"] * 2 + ["ARMA(1,0,0) (in-sample)"])
+        for fila in filas[0::2] + filas[-1:]:
             self.assertTrue(np.isfinite(float(fila[rmse])), fila)
 
 
@@ -208,6 +264,17 @@ class TestWidget(WidgetTest):
         residuos = self.salida("residuals")
         np.testing.assert_allclose(
             residuos.X[:, -1], datos.Y[3:] - modelo.fittedvalues(), rtol=1e-9)
+        # con huecos, los mismos valores que el modelo, sin interpolar
+        con_huecos = datos.copy()
+        with con_huecos.unlocked():
+            con_huecos.Y[[8, 20]] = NAN
+        self.send_signal(self.entradas.time_series, con_huecos)
+        modelo = RegressionForecaster(LinearRegressionLearner(), 3, 1)
+        modelo.fit(con_huecos)
+        np.testing.assert_allclose(self.salida("fitted_values").X[:, -1],
+                                   modelo.fittedvalues(), rtol=1e-9)
+        self.assertTrue(np.isnan(self.salida("residuals").X[8 - 3, -1]))
+        self.send_signal(self.entradas.time_series, datos)
         sin_ajustar = self.salida("learner")
         self.assertIsInstance(sin_ajustar, RegressionForecaster)
         self.assertEqual((sin_ajustar.ar_order, sin_ajustar.exog_ar_order),

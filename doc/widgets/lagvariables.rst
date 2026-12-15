@@ -38,9 +38,12 @@ Salidas
 -------
 
 - **Time series**: la misma serie temporal de entrada, con las
-  variables lag/lead generadas **añadidas** — todas las variables
-  originales (incluida la temporal y los metadatos) se conservan sin
-  cambios.
+  variables lag/lead generadas **añadidas**, y las filas en el mismo
+  orden. Todas las variables originales (incluida la temporal y los
+  metadatos) se conservan con sus valores, con una excepción: la variable
+  objetivo **pasa a ser un atributo** más, así que la salida no tiene
+  objetivo. Si un widget posterior lo necesita, márcalo de nuevo con
+  **Select Columns**.
 
 1. Elige las variables a considerar
 ------------------------------------
@@ -125,5 +128,16 @@ Notas importantes
   equivalente).
 - Las filas sin dato disponible tras el desplazamiento quedan con un
   valor ausente, compatible con el resto de widgets de Orange.
+- Los desplazamientos siguen el **orden del tiempo**, aunque las filas
+  lleguen desordenadas (por ejemplo, tras **Data Sampler**). La salida
+  conserva el orden de llegada. Tras muestrear, *t-1* es la fila anterior
+  que queda en la muestra, no el instante anterior: si faltan instantes,
+  el desplazamiento salta los huecos.
+- Si hay **instantes repetidos** (varias series apiladas en la misma
+  tabla), no hay un orden correcto: el widget lo avisa, y dentro de cada
+  instante sigue el orden de las filas.
+- Si la tabla no tiene alguna variable de la lista de operaciones (por
+  ejemplo, al conectar otros datos), el widget avisa con su nombre y esas
+  operaciones no generan nada.
 - Las variables a desplazar deben ser atributos o la variable objetivo
   de la tabla (no metadatos).

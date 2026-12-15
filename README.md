@@ -75,6 +75,10 @@ y se ejecutan juntas al pulsar **Aplicar**.
   original en el centro.
 - Donde no hay dato (primeras filas de un LAG, últimas de un LEAD) queda
   un valor ausente de Orange (`?`).
+- Los desplazamientos siguen el orden del tiempo, aunque las filas lleguen
+  desordenadas (tras *Data Sampler*, por ejemplo); con instantes
+  repetidos, avisa.
+- La variable objetivo pasa a ser un atributo: la salida no tiene objetivo.
 - Si dos operaciones piden la misma variable y dirección, no se duplican
   columnas: se usa el T mayor.
 - Admite atributos y variable objetivo de cualquier tipo (continuas,
@@ -179,6 +183,9 @@ Neural Network…).
   exacta como ARIMA o VAR. Por eso *Model Evaluation* muestra AIC y BIC
   como error para este modelo; el resto de métricas se calculan con
   normalidad.
+- Los huecos de la serie se rellenan solo con el valor anterior, nunca con
+  el siguiente: ningún valor ajustado usa el propio instante ni los
+  posteriores.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_prediccion.png" alt="Interfaz del widget Predicción vía Regresión" width="440">
@@ -285,7 +292,7 @@ académico, puedes tomar los metadatos de
 (GitHub ofrece «Cite this repository» con el formato APA o BibTeX), por ejemplo:
 
 > Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales
-> para Orange Data Mining* (versión 0.3.0) [Software]. Zenodo.
+> para Orange Data Mining* (versión 0.3.1) [Software]. Zenodo.
 > https://doi.org/10.5281/zenodo.24144734
 
 **Componentes de terceros.** El add-on depende de Orange Data Mining y de

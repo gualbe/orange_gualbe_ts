@@ -2,12 +2,74 @@
 # Copyright (C) 2026 Gualberto Asencio Cortés
 # Part of orange_gualbe_ts. See the LICENSE and NOTICE files for details.
 
+import sys
+
 import numpy as np
 from scipy.stats import norm
 
 from Orange.data import ContinuousVariable, Domain, Table
 from Orange.data.util import get_unique_names
 from orangecontrib.timeseries.models import _BaseModel
+
+try:
+    from orangecontrib.timeseries import functions as _timeseries_functions
+    _MODEL_EVALUATION = _timeseries_functions.model_evaluation.__code__
+except (ImportError, AttributeError):
+    _MODEL_EVALUATION = None    # ver _raw_values
+
+
+def fill_forward(values):
+    """Cada hueco, con el último valor anterior que no falta. Los del
+    principio, sin anterior, siguen faltando. Nunca usa valores posteriores."""
+    values = np.asarray(values, dtype=float)
+    if values.ndim == 2:
+        return np.column_stack([fill_forward(c) for c in values.T]) \
+            if values.shape[1] else values.copy()
+    known = ~np.isnan(values)
+    last = np.maximum.accumulate(np.where(known, np.arange(len(values)), -1))
+    return np.where(last >= 0, values[np.maximum(last, 0)], np.nan)
+
+
+def _raw_values(table):
+    """(y, X) de `table` sin interpolar, si llega de `model_evaluation` de
+    Orange3-Timeseries; None en otro caso.
+
+    `model_evaluation` interpola toda la serie antes de ajustar cada modelo, y
+    la interpolación rellena un hueco con el valor siguiente: el retardo de una
+    fila llevaría dentro el valor que se quiere predecir. No hay otra forma de
+    llegar a la serie original que buscarla en la llamada en curso. Si no se
+    encuentra, o no encaja fila a fila con la interpolada, se usa lo que llega.
+    """
+    frame = sys._getframe(1) if _MODEL_EVALUATION is not None else None
+    while frame is not None and frame.f_code is not _MODEL_EVALUATION:
+        frame = frame.f_back
+    if frame is None:
+        return None
+    raw = frame.f_locals.get("data")
+    interpolated = frame.f_locals.get("interp_data")
+    if not isinstance(raw, Table) or not isinstance(interpolated, Table):
+        return None
+    # la interpolada sale ordenada por tiempo y sin las filas sin tiempo
+    rows = np.arange(len(raw))
+    time = getattr(interpolated, "time_variable", None)
+    if time is not None and time.name in raw.domain:
+        values = raw.get_column(time.name)
+        rows = rows[~np.isnan(values)]
+        rows = rows[np.argsort(values[rows])]
+    if len(rows) != len(interpolated) or raw.domain != interpolated.domain:
+        return None
+    X = raw.X[rows]
+    Y = np.asarray(raw.Y, dtype=float).reshape(len(raw), -1)[rows]
+    for original, filled in ((X, interpolated.X),
+                             (Y, np.asarray(interpolated.Y).reshape(Y.shape))):
+        known = ~np.isnan(original)
+        if not np.array_equal(original[known], filled[known]):
+            return None
+    places = np.searchsorted(interpolated.ids, table.ids)
+    if np.any(places >= len(interpolated)) \
+            or not np.array_equal(interpolated.ids[places], table.ids):
+        return None
+    return Y[places, 0], X[places]
 
 
 class _Results:
@@ -78,9 +140,15 @@ class RegressionForecaster(_BaseModel):
 
     def fit(self, endog, exog=None):
         time_var = None
+        self._unscorable = False
         if isinstance(endog, Table):
             assert exog is None
             y, X_full = self._orange_arrays(endog)
+            raw = _raw_values(endog)
+            if raw is not None:
+                y, X_full = raw[0][:len(y)], raw[1][:len(y)]
+                # sus valores ajustados no se pueden puntuar: ver fittedvalues
+                self._unscorable = bool(np.isnan(y).any())
             attrs = list(endog.domain.attributes)
             time_var = getattr(endog, 'time_variable', None)
             exog_idx = [i for i, v in enumerate(attrs) if v is not time_var]
@@ -106,10 +174,15 @@ class RegressionForecaster(_BaseModel):
                 'entrenar.'.format(n, start))
 
         self._endog = y
+        # Los huecos de los retardos se rellenan solo con valores anteriores:
+        # el valor de la fila t nunca puede depender de y(t) ni de lo
+        # posterior. Las filas sin objetivo no entrenan.
+        filled = fill_forward(y)
+        X_exog = fill_forward(X_exog)
 
         used_names = ['lag{}'.format(k) for k in range(1, p + 1)]
         lag_vars = [ContinuousVariable(name) for name in used_names]
-        target_lag_cols = [y[start - k:n - k] for k in range(1, p + 1)]
+        target_lag_cols = [filled[start - k:n - k] for k in range(1, p + 1)]
 
         exog_lag_vars = []
         exog_lag_cols = []
@@ -127,25 +200,44 @@ class RegressionForecaster(_BaseModel):
         domain = Domain(lag_vars + exog_lag_vars, target_var)
         X = np.column_stack(target_lag_cols + exog_lag_cols)
         target = y[start:]
-        train_table = Table.from_numpy(domain, X, target)
-
-        fitted_model = self.regression_learner(train_table)
+        complete = ~np.isnan(X).any(axis=1)
+        learn = complete & ~np.isnan(target)
+        if not learn.any():
+            raise ValueError(
+                'No hay ninguna fila con el valor de la serie y todos sus '
+                'retardos: faltan demasiados datos.')
+        fitted_model = self.regression_learner(
+            Table.from_numpy(domain, X[learn], target[learn]))
 
         self.model = fitted_model
         self._domain = domain
-        self._fitted_insample = np.asarray(
-            fitted_model(train_table), dtype=float)
+        self._fitted_insample = np.full(len(target), np.nan)
+        self._fitted_insample[complete] = np.asarray(fitted_model(
+            Table.from_numpy(domain, X[complete], target[complete])),
+            dtype=float)
         resid = target - self._fitted_insample
         self.results = _Results(resid=resid)
+        known = resid[~np.isnan(resid)]
         self._resid_std = (
-            float(np.std(resid, ddof=1)) if len(resid) > 1 else 0.0)
-        self._last_window = y[-p:].tolist()
+            float(np.std(known, ddof=1)) if len(known) > 1 else 0.0)
+        self._last_window = filled[-p:].tolist()
         self._last_exog_windows = (
             [X_exog[-q:, j].tolist() for j in range(m)] if use_exog else [])
         return self
 
     def _fittedvalues(self):
         return self._fitted_insample
+
+    def fittedvalues(self, as_table=False):
+        # Los valores ajustados empiezan tras los primeros retardos, y
+        # model_evaluation solo sabe puntuar uno más corto que la serie si al
+        # objetivo no le faltan valores: si no, se detiene con un IndexError.
+        # Mejor que la fila «in-sample» de este modelo salga como «err».
+        if getattr(self, "_unscorable", False):
+            raise ValueError(
+                'Con huecos en la serie, Model Evaluation no puede puntuar '
+                'los valores ajustados de este modelo.')
+        return super().fittedvalues(as_table)
 
     def _predict(self, steps, exog, alpha):
         p = self.ar_order

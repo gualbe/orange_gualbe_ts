@@ -59,6 +59,14 @@ observado** ("carry forward"). Es una simplificación razonable a corto
 plazo, pero su precisión se degrada cuanto más rápido cambie realmente
 la variable exógena y más lejano sea el horizonte de predicción.
 
+**Datos que faltan:** los huecos de la serie (y de las variables
+exógenas) se rellenan **solo con el último valor anterior**, para que el
+valor ajustado de un instante nunca dependa de ese mismo instante ni de
+los posteriores. Las filas sin valor objetivo no se usan para entrenar, y
+su residuo queda vacío. Los widgets **ARIMA Model** y **VAR Model** de
+Orange3-Timeseries, en cambio, interpolan los huecos con los valores de
+ambos lados.
+
 Entradas
 --------
 
@@ -145,6 +153,11 @@ Notas importantes
 - Si se activa el orden autorregresivo en variables exógenas pero la
   tabla de entrada no tiene ninguna variable aparte de la temporal y la
   objetivo, el widget avisa de que esa opción no tiene efecto.
+- En **Model Evaluation**, si a la serie le faltan valores del objetivo,
+  la fila *in-sample* de este modelo sale como *err* (Model Evaluation no
+  sabe puntuar unos valores ajustados que empiezan después de la serie);
+  las métricas de pronóstico se calculan sin usar los valores del tramo
+  que se evalúa.
 - A diferencia de ARIMA, este widget no tiene una segunda entrada para
   proporcionar valores futuros reales de variables exógenas: más allá
   del primer paso de pronóstico, se asume que cada variable exógena

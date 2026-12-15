@@ -11,8 +11,8 @@ abstract: >-
 authors:
   - family-names: "Asencio Cortés"
     given-names: "Gualberto"
-version: "0.3.0"
-date-released: "2026-12-14"
+version: "0.3.1"
+date-released: "2026-12-15"
 license: GPL-3.0-or-later
 doi: "10.5281/zenodo.24144734"
 repository-code: "https://github.com/gualbe/orange_gualbe_ts"

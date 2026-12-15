@@ -128,6 +128,7 @@ class TestCalculo(unittest.TestCase):
             datos, [operacion(["x", "ventas"], 2, PAST)])
         self.assertIsInstance(salida, Timeseries)
         self.assertIs(salida.time_variable, datos.domain["Fecha"])
+        np.testing.assert_array_equal(salida.ids, datos.ids)
         self.assertEqual(salida.domain.metas, datos.domain.metas)
         np.testing.assert_array_equal(salida.metas, datos.metas)
         for variable in datos.domain.variables:
@@ -151,14 +152,6 @@ class TestWidget(WidgetTest):
         self.widget = self.create_widget(OWLagVariables)
         self.entrada = OWLagVariables.Inputs.time_series
         self.salida = OWLagVariables.Outputs.time_series
-
-    @unittest.expectedFailure
-    def test_minimum_size(self):
-        # FALLO (menor): la prueba común de Orange pide que el widget quepa en
-        # 700 px de alto, y este necesita 761: en una pantalla de portátil de
-        # 768 px no se ve entero. No afecta a los resultados. Reproducir:
-        # widget.minimumSizeHint() con la interfaz recién abierta.
-        super().test_minimum_size()
 
     def elige(self, nombres, ventana, direccion, widget=None):
         """Añade una operación como el usuario: eligiendo en la lista."""
@@ -259,17 +252,12 @@ class TestWidget(WidgetTest):
         self.assertIn("x_t-2", salida.domain)
         self.assertEqual(otro.operations[1]["variables"], ["ya no está"])
 
-    @unittest.expectedFailure
     def test_avisa_si_falta_una_variable_de_las_operaciones(self):
-        # FALLO: si la tabla nueva no tiene una variable de la lista de
-        # operaciones, sus retardos no se generan y no hay ningún aviso: los
-        # widgets de después reciben menos columnas sin saber por qué.
-        # Reproducir: operación LAG(T=2) sobre «y», Aplicar; conectar otra
-        # serie sin «y» y Aplicar: sale sin y_t-1 ni y_t-2 y sin mensajes.
         w = self.widget
         self.send_signal(self.entrada, serie())
-        self.elige(["y"], 2, PAST)
+        self.elige(["x", "y"], 2, PAST)
         w._apply()
+        self.assertFalse(w.Warning.missing_variables.is_shown())
         dominio = serie().domain
         sin_y = serie().transform(Domain(
             [v for v in dominio.attributes if v.name != "y"],
@@ -277,31 +265,77 @@ class TestWidget(WidgetTest):
         sin_y = Timeseries.from_data_table(sin_y, dominio["Fecha"])
         self.send_signal(self.entrada, sin_y)
         w._apply()
-        self.assertTrue(w.Warning.active or w.Error.active,
-                        "sin aviso de la variable que falta")
+        self.assertIn("«y»", str(w.Warning.missing_variables))
+        self.assertNotIn("«x»", str(w.Warning.missing_variables))
+        self.assertIn("x_t-2", self.get_output(self.salida).domain)
+        self.send_signal(self.entrada, serie())
+        w._apply()
+        self.assertFalse(w.Warning.missing_variables.is_shown())
 
-    @unittest.expectedFailure
     def test_serie_desordenada(self):
-        # FALLO: desplaza por orden de fila, no de tiempo. Una serie con su
-        # variable temporal pero desordenada (Data Sampler sobre la salida de
-        # Form Timeseries) da retardos de filas que no son las anteriores en
-        # el tiempo, sin avisar. Reproducir: Form Timeseries → Data Sampler →
-        # Variables Lag/Lead (LAG T=1 de x) y comparar x_t-1 con la x de la
-        # fecha anterior.
+        """Desplaza en el orden del tiempo y devuelve las filas como llegan."""
         w = self.widget
+        ordenada = serie(huecos=False)
         desordenada = serie(huecos=False, desordenar=True)
         self.send_signal(self.entrada, desordenada)
+        self.elige(["x", "turno"], 2, PAST)
+        self.elige(["x"], 1, FUTURE)
+        w._apply()
+        salida = self.get_output(self.salida)
+        self.assertFalse(w.Warning.active)
+        np.testing.assert_array_equal(salida.get_column("Fecha"),
+                                      desordenada.get_column("Fecha"))
+        bien, _ = OWLagVariables._compute(ordenada, w.operations)
+        por_fecha = np.argsort(salida.get_column("Fecha"))
+        for variable in bien.domain.attributes:
+            np.testing.assert_array_equal(
+                salida.get_column(variable.name)[por_fecha],
+                bien.get_column(variable.name), variable.name)
+
+    def test_tras_data_sampler(self):
+        """Form Timeseries → Data Sampler → Variables Lag/Lead, con los widgets
+        de Orange: t-1 es la fila anterior que queda, no el instante anterior."""
+        from Orange.widgets.data.owdatasampler import OWDataSampler
+        from orangecontrib.timeseries.widgets.owtabletotimeseries import \
+            OWTableToTimeseries
+        datos = serie(40, huecos=False)
+        tabla = Table.from_table(datos.domain, datos)
+        formar = self.create_widget(OWTableToTimeseries)
+        self.send_signal(formar.Inputs.data, tabla, widget=formar)
+        forma = self.get_output(formar.Outputs.time_series, widget=formar)
+        muestra = self.create_widget(OWDataSampler, stored_settings={
+            "sampling_type": 0, "sampleSizePercentage": 70,
+            "use_seed": True, "replacement": False, "stratify": False})
+        self.send_signal(muestra.Inputs.data, forma, widget=muestra)
+        elegidas = self.get_output(muestra.Outputs.data_sample, widget=muestra)
+        tiempo = elegidas.get_column("Fecha")
+        self.assertIsInstance(elegidas, Timeseries)
+        self.assertFalse(np.all(np.diff(tiempo) > 0), "Data Sampler desordena")
+
+        w = self.widget
+        self.send_signal(self.entrada, elegidas)
         self.elige(["x"], 1, PAST)
         w._apply()
         salida = self.get_output(self.salida)
-        if w.Warning.active or w.Error.active:
-            return
-        tiempo = salida.get_column("Fecha")
         orden = np.argsort(tiempo)
-        x = salida.get_column("x")[orden]
-        np.testing.assert_array_equal(
-            salida.get_column("x_t-1")[orden],
-            pd.Series(x).shift(1).to_numpy())
+        x = elegidas.get_column("x")[orden]
+        np.testing.assert_array_equal(salida.get_column("x_t-1")[orden],
+                                      pd.Series(x).shift(1).to_numpy())
+
+    def test_instantes_repetidos(self):
+        """Dos series apiladas: no hay un orden correcto y lo avisa."""
+        w = self.widget
+        una, otra = serie(huecos=False), serie(semilla=5, huecos=False)
+        apiladas = Timeseries.from_numpy(
+            una.domain, np.vstack([una.X, otra.X]), np.hstack([una.Y, otra.Y]),
+            np.vstack([una.metas, otra.metas]), time_attr=una.domain["Fecha"])
+        self.send_signal(self.entrada, apiladas)
+        self.elige(["x"], 1, PAST)
+        w._apply()
+        self.assertTrue(w.Warning.repeated_times.is_shown())
+        self.send_signal(self.entrada, una)
+        w._apply()
+        self.assertFalse(w.Warning.repeated_times.is_shown())
 
 
 if __name__ == "__main__":

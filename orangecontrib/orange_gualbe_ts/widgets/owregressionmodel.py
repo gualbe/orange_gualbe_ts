@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Gualberto Asencio Cortés
 # Part of orange_gualbe_ts. See the LICENSE and NOTICE files for details.
 
+import numpy as np
 from AnyQt.QtCore import Qt
 
 from orangewidget.utils.widgetpreview import WidgetPreview
@@ -14,6 +15,17 @@ from orangecontrib.timeseries import Timeseries
 from orangecontrib.timeseries.widgets._owmodel import OWBaseModel
 
 from orangecontrib.orange_gualbe_ts.models import RegressionForecaster
+
+
+def in_time_order(data):
+    """La serie ordenada por su variable temporal (con orden estable)."""
+    time = getattr(data, "time_variable", None)
+    if time is None:
+        return data
+    values = data.get_column(time)
+    if np.all(values[1:] >= values[:-1]):
+        return data
+    return data[np.argsort(values, kind="stable")]
 
 
 class OWRegressionModel(OWBaseModel):
@@ -99,6 +111,13 @@ class OWRegressionModel(OWBaseModel):
             return None
         return RegressionForecaster(
             self.regression_learner, self.ar_order, self.exog_ar_order)
+
+    def fit_model(self, model, data):
+        # Sin `interp()` (OWBaseModel): interpola con el valor siguiente y el
+        # retardo de una fila llevaría dentro el valor que se predice. El modelo
+        # rellena los huecos solo con valores anteriores. `interp()` también
+        # ordenaba por tiempo, así que hay que hacerlo aquí.
+        return model.fit(in_time_order(data))
 
     def update_learner(self):
         # Adaptado de OWBaseModel.update_learner() de Orange3-Timeseries

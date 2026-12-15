@@ -24,7 +24,6 @@ from Orange.data import Table
 from Orange.data.util import get_unique_names
 from Orange.widgets import gui
 from Orange.widgets.settings import Setting
-from Orange.widgets.utils.concurrent import ConcurrentWidgetMixin
 from Orange.widgets.utils.itemmodels import VariableListModel
 from Orange.widgets.utils.sql import check_sql_input
 from Orange.widgets.utils.widgetpreview import WidgetPreview
@@ -32,6 +31,8 @@ from Orange.widgets.widget import OWWidget, Input, Output, Msg
 
 from orangecontrib.orange_gualbe_ts.expressions import (
     ELEMENTWISE, TEMPORAL, ExpressionError, Names, expand_batch, uses_text)
+from orangecontrib.orange_gualbe_ts.widgets._concurrent import \
+    ReleasingConcurrentMixin
 from orangecontrib.orange_gualbe_ts.timefeatures import (
     add_features, build, definitions_table, read_definitions, read_metas,
     why_empty)
@@ -113,7 +114,7 @@ class DefinitionsModel(QAbstractTableModel):
         return None
 
 
-class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
+class OWTimeFeatures(OWWidget, ReleasingConcurrentMixin):
     name = "Constructor de Variables Temporales"
     description = ("Crea variables nuevas con expresiones que pueden usar "
                    "valores de otras filas: retardos, adelantos y medias, "
@@ -161,14 +162,13 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
 
     def __init__(self):
         super().__init__()
-        ConcurrentWidgetMixin.__init__(self)
+        ReleasingConcurrentMixin.__init__(self)
         self.definitions = clean_definitions(self.definitions)
         self.data = None
         self.table_definitions = []     # las de la tabla de entrada
         self.analysis = []              # Definition de todas las variables
         self.order = []
         self._calculated = []           # las de la salida actual
-        self._cancelled = []            # tareas canceladas aún en marcha
         self._caption = ""
         self.names = Names([])
 
@@ -593,31 +593,6 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
         else:
             self._show_status(self.status_label.text())
 
-    # Cada tarea es un objeto Qt hijo del widget, con su resultado dentro, y
-    # ConcurrentWidgetMixin no las borra: sin esto, el widget guardaría la
-    # salida de todos los cálculos
-    def _on_task_done(self, future):
-        task = self.task
-        super()._on_task_done(future)
-        self._discard(task)
-
-    def cancel(self):
-        task = self.task
-        super().cancel()
-        self._discard(task)
-
-    def _discard(self, task):
-        if task is not None:
-            self._cancelled.append(task)
-        running = []
-        for old in self._cancelled:
-            if old.future is None or old.future.done():
-                old.setParent(None)
-                old.deleteLater()
-            else:       # el hilo todavía la usa: se borrará la próxima vez
-                running.append(old)
-        self._cancelled = running
-
     def on_done(self, result):
         self._send(*result)
 
@@ -637,7 +612,6 @@ class OWTimeFeatures(OWWidget, ConcurrentWidgetMixin):
 
     def onDeleteWidget(self):
         self.shutdown()
-        self._discard(None)
         super().onDeleteWidget()
 
     # ------------------------------------------------------------------

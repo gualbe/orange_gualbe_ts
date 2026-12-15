@@ -8,7 +8,7 @@ import numpy as np
 
 from AnyQt.QtWidgets import QListView, QListWidget, QSizePolicy
 
-from Orange.data import Domain
+from Orange.data import Domain, Table
 from Orange.data.util import get_unique_names
 from Orange.widgets import gui
 from Orange.widgets.settings import Setting
@@ -42,6 +42,34 @@ def shift_column(column, offset, direction):
     return out
 
 
+def time_order(data):
+    """Orden de las filas en el tiempo (estable), o None si ya lo están."""
+    time_var = data.time_variable
+    if time_var is None:
+        return None
+    times = data.get_column(time_var)
+    if np.all(times[1:] >= times[:-1]):
+        return None
+    return np.argsort(times, kind="stable")
+
+
+def has_repeated_times(data):
+    time_var = data.time_variable
+    if time_var is None:
+        return False
+    times = np.sort(data.get_column(time_var))
+    return bool(np.any(times[1:] == times[:-1]))
+
+
+def shift_in_order(column, offset, direction, order):
+    """`shift_column` en el orden `order`, con las filas en su sitio."""
+    if order is None:
+        return shift_column(column, offset, direction)
+    out = np.empty(len(column))
+    out[order] = shift_column(column[order], offset, direction)
+    return out
+
+
 class OWLagVariables(OWWidget):
     name = "Variables Lag/Lead"
     description = ("Genera variables desplazadas en el tiempo (lag/lead) a "
@@ -72,6 +100,12 @@ class OWLagVariables(OWWidget):
         stale_output = Msg(
             "Los datos de entrada o la lista de operaciones han cambiado. "
             "Pulse 'Aplicar' para actualizar la salida.")
+        missing_variables = Msg(
+            "Los datos no tienen {}: sus operaciones no generan nada.")
+        repeated_times = Msg(
+            "Hay instantes repetidos (¿varias series juntas?): entre las "
+            "filas de un mismo instante se sigue el orden de la tabla, y los "
+            "desplazamientos pueden mezclar series distintas.")
 
     window_size = Setting(1)
     direction = Setting(PAST)
@@ -90,6 +124,8 @@ class OWLagVariables(OWWidget):
         self.var_view.setModel(self.var_model)
         self.var_view.setSizePolicy(
             QSizePolicy.MinimumExpanding, QSizePolicy.MinimumExpanding)
+        # que el widget quepa en una pantalla de portátil
+        self.var_view.setMinimumSize(150, 80)
         self.var_view.selectionModel().selectionChanged.connect(
             self._on_var_selection_changed)
         vars_box.layout().addWidget(self.var_view)
@@ -120,6 +156,7 @@ class OWLagVariables(OWWidget):
         self.ops_widget = QListWidget()
         self.ops_widget.setSizePolicy(
             QSizePolicy.MinimumExpanding, QSizePolicy.MinimumExpanding)
+        self.ops_widget.setMinimumSize(150, 60)
         self.ops_widget.itemSelectionChanged.connect(
             self._on_op_selection_changed)
         list_box.layout().addWidget(self.ops_widget)
@@ -244,12 +281,24 @@ class OWLagVariables(OWWidget):
 
     def _apply(self):
         self.Warning.stale_output.clear()
+        self.Warning.missing_variables.clear()
+        self.Warning.repeated_times.clear()
 
         if self.data is None:
             self.Outputs.time_series.send(None)
             self._update_status()
             return
 
+        available = {var.name for var in self.candidates}
+        missing = list(dict.fromkeys(
+            name for op in self.operations for name in op["variables"]
+            if name not in available))
+        if missing:
+            self.Warning.missing_variables(
+                ("la variable " if len(missing) == 1 else "las variables ")
+                + ", ".join(f"«{name}»" for name in missing))
+        self.Warning.repeated_times(shown=bool(self.operations)
+                                    and has_repeated_times(self.data))
         result, n_new = self._compute(self.data, self.operations)
         self.Outputs.time_series.send(result)
         self._update_status(applied_count=n_new)
@@ -270,11 +319,14 @@ class OWLagVariables(OWWidget):
             window = op["window"]
             target = past_window if op["direction"] == PAST else future_window
             for var_name in op["variables"]:
-                if var_name not in domain:
+                if var_name not in domain or domain[var_name] is time_var:
                     continue
                 target[var_name] = max(target.get(var_name, 0), window)
 
         lagged_names = set(past_window) | set(future_window)
+        # los desplazamientos siguen el orden del tiempo, no el de las filas
+        # (tras Data Sampler, por ejemplo, la serie llega desordenada)
+        order = time_order(data)
         used_names = [var.name for var in chain(domain.variables, domain.metas)]
 
         out_vars = []
@@ -302,7 +354,7 @@ class OWLagVariables(OWWidget):
                 name = get_unique_names(used_names, f"{var.name}_t-{k}")
                 used_names.append(name)
                 out_vars.append(var.copy(name=name, compute_value=None))
-                out_columns.append(shift_column(column, k, PAST))
+                out_columns.append(shift_in_order(column, k, PAST, order))
                 n_new += 1
 
             out_vars.append(var)
@@ -312,7 +364,7 @@ class OWLagVariables(OWWidget):
                 name = get_unique_names(used_names, f"{var.name}_t+{k}")
                 used_names.append(name)
                 out_vars.append(var.copy(name=name, compute_value=None))
-                out_columns.append(shift_column(column, k, FUTURE))
+                out_columns.append(shift_in_order(column, k, FUTURE, order))
                 n_new += 1
 
         if out_columns:
@@ -321,8 +373,13 @@ class OWLagVariables(OWWidget):
             X = np.zeros((len(data), 0), dtype=float)
 
         out_domain = Domain(tuple(out_vars), class_vars=(), metas=domain.metas)
-        result = Timeseries.from_numpy(
-            out_domain, X, Y=None, metas=data.metas, time_attr=time_var)
+        # Timeseries.from_numpy con time_attr reordenaría las filas por tiempo:
+        # salen en el orden de entrada, con sus identificadores y pesos
+        result = Table.from_numpy.__func__(
+            Timeseries, out_domain, X, Y=None, metas=data.metas, W=data.W,
+            ids=data.ids, attributes=dict(data.attributes))
+        result.name = data.name
+        result.time_variable = time_var
         return result, n_new
 
     def send_report(self):

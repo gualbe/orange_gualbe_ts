@@ -3,6 +3,29 @@
 Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
 [PyPI](https://pypi.org/project/orange-gualbe-ts/).
 
+## 0.3.1 (2026-12-15)
+
+- Corregido: **Variables Lag/Lead** desplazaba por el orden de las filas, no por
+  el del tiempo. Con una serie desordenada, por ejemplo tras **Data Sampler**,
+  los retardos y adelantos tomaban filas que no eran las anteriores ni las
+  siguientes en el tiempo. **Repite** los flujos en los que una serie pasa por
+  Data Sampler (u otro widget que cambie el orden) antes de Variables Lag/Lead:
+  si la columna de tiempo de su entrada no está en orden creciente, el resultado
+  cambia. La salida conserva el orden de las filas de entrada.
+- **Variables Lag/Lead** avisa si hay instantes repetidos (varias series en la
+  misma tabla) y si a los datos les falta alguna variable de sus operaciones,
+  que antes se saltaba sin decir nada. Ahora cabe en una pantalla de portátil.
+- Corregido: **Predicción vía Regresión** rellenaba los huecos del objetivo
+  interpolando con el valor siguiente, así que el valor ajustado de un instante
+  podía usar ese mismo valor. Ahora rellena solo con el valor anterior.
+  **Repite** los flujos con huecos en el objetivo: cambian los valores ajustados,
+  los residuos y las métricas de pronóstico de **Model Evaluation** para este
+  modelo. En Model Evaluation, con huecos, su fila *in-sample* sale como *err*,
+  en vez de detener el cálculo de todos los modelos con un error. Los modelos
+  ARIMA y VAR no cambian: siguen interpolando.
+- El **Constructor de Variables Temporales** libera la memoria de cada cálculo
+  con el mecanismo común a los demás add-ons.
+
 ## 0.3.0 (2026-12-14)
 
 - Nuevo widget **Constructor de Variables Temporales**: crea variables con
