@@ -3,6 +3,20 @@
 Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
 [PyPI](https://pypi.org/project/orange-gualbe-ts/).
 
+## 0.3.2 (2026-12-23)
+
+- La ayuda del **Constructor de Variables Temporales** explica un caso que
+  faltaba: si una variable usa el objetivo (por ejemplo, `shift(Ventas, -7)` al
+  predecir `Ventas`) y se aplica el modelo a una tabla nueva con **Predictions**,
+  hay que pasar antes la tabla por un Constructor con las mismas definiciones.
+  Predictions quita el objetivo antes de predecir, y las predicciones salen casi
+  iguales en todas las filas, sin ningún aviso. **Revisa** los flujos que
+  conecten la tabla nueva directamente a Predictions. El cálculo no cambia.
+- Nuevo **manual de usuario** en
+  [PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
+  y [Word](https://github.com/gualbe/orange_gualbe_ts/raw/main/manual/Manual_usuario_orange_gualbe_ts.docx),
+  con ejercicios paso a paso, sus datos y los flujos resueltos.
+
 ## 0.3.1 (2026-12-15)
 
 - Corregido: **Variables Lag/Lead** desplazaba por el orden de las filas, no por

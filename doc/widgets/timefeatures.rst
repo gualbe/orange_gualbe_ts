@@ -44,10 +44,16 @@ Salidas
 
 Las variables nuevas saben recalcularse: si se aplica un modelo a una tabla que no
 las tiene (con **Predictions**, por ejemplo), se calculan con las filas de esa tabla,
-también si entre medias hay una PCA, una imputación u otro Constructor. Hay dos
+también si entre medias hay una PCA, una imputación u otro Constructor. Hay tres
 casos en los que conviene pasar antes la tabla nueva por un Constructor con las
-mismas definiciones:
+mismas definiciones (guarda la salida *Variable Definitions* y conéctala a su
+entrada del mismo nombre):
 
+- **Variables que usan el objetivo** (por ejemplo, ``shift(Ventas, -7)`` si se
+  predice ``Ventas``), con **Predictions**. Ese widget quita la variable objetivo
+  de la tabla antes de aplicar el modelo, así que esas variables se quedan sin
+  datos y las predicciones salen casi iguales en todas las filas, **sin ningún
+  aviso**. Si la tabla ya llega con ellas calculadas, no ocurre.
 - **Filas sueltas.** La tabla tiene que llegar entera y en orden. Al predecir una
   sola fila no hay filas anteriores de las que tomar los retardos, y faltan o se
   calculan sin ellas.

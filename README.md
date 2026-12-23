@@ -115,8 +115,11 @@ valores de la fila, puede usar los de otras filas. Los desplazamientos
 - **Datos que faltan:** no cuentan en las ventanas. Al principio y al final
   de la tabla se calcula con las filas que haya.
 - **En otras tablas:** las variables se recalculan solas al aplicar un modelo
-  a una tabla nueva, que debe llegar entera y en orden. La ayuda detalla los
-  casos en los que conviene pasarla antes por el Constructor.
+  a una tabla nueva, que debe llegar entera y en orden. Excepción importante: si
+  alguna usa la variable objetivo (como `shift(Ventas, -7)` al predecir `Ventas`),
+  pasa antes la tabla por un Constructor con las mismas definiciones, porque
+  **Predictions** quita el objetivo y las predicciones saldrían mal sin avisar.
+  La ayuda detalla los demás casos.
 - **Errores:** cada uno se ve junto a su variable, con el motivo, y las
   demás se calculan.
 - **Definiciones en una tabla:** la entrada y la salida *Variable
@@ -191,10 +194,15 @@ Neural Network…).
   <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_prediccion.png" alt="Interfaz del widget Predicción vía Regresión" width="440">
 </p>
 
-## Ayuda dentro de Orange
+## Manual y ayuda
 
-Selecciona un widget en el lienzo y pulsa **F1**, o el icono **?** de su
-barra de estado, para abrir su documentación.
+- **Manual de usuario** con ejercicios paso a paso, en
+  [PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
+  y [Word](https://github.com/gualbe/orange_gualbe_ts/raw/main/manual/Manual_usuario_orange_gualbe_ts.docx).
+  Los datos y los flujos resueltos están en
+  [`manual/ejercicios`](https://github.com/gualbe/orange_gualbe_ts/tree/main/manual/ejercicios).
+- **Ayuda de cada widget:** selecciónalo en el lienzo y pulsa **F1**, o el
+  icono **?** de su barra de estado.
 
 ## Desarrollo
 
@@ -292,7 +300,7 @@ académico, puedes tomar los metadatos de
 (GitHub ofrece «Cite this repository» con el formato APA o BibTeX), por ejemplo:
 
 > Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales
-> para Orange Data Mining* (versión 0.3.1) [Software]. Zenodo.
+> para Orange Data Mining* (versión 0.3.2) [Software]. Zenodo.
 > https://doi.org/10.5281/zenodo.24144734
 
 **Componentes de terceros.** El add-on depende de Orange Data Mining y de

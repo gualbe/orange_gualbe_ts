@@ -22,7 +22,7 @@ PAGINAS = {}
 if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):
     with open(sys.argv[3]) as f:
         PAGINAS = json.load(f)
-VERSION, FECHA = "0.3.1", "Diciembre de 2026"
+VERSION, FECHA = "0.3.2", "Diciembre de 2026"
 TITULO = "Manual de usuario de orange_gualbe_ts"
 
 
