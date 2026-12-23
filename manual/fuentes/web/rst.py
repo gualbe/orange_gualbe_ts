@@ -41,9 +41,9 @@ for r in ("guilabel", "menuselection"):
 
 @functools.lru_cache(None)
 def _etiquetas(carpeta):
-    """{etiqueta: título que la sigue} de los .rst de una carpeta y de la que la contiene."""
+    """{etiqueta: título que la sigue} de los .rst de una carpeta, de la que la contiene y de las que tiene dentro."""
     r = {}
-    for f in glob.glob(os.path.join(carpeta, "*.rst")) + glob.glob(os.path.join(os.path.dirname(carpeta), "*.rst")):
+    for f in [x for d in (carpeta, os.path.dirname(carpeta), os.path.join(carpeta, "*")) for x in sorted(glob.glob(os.path.join(d, "*.rst")))]:
         with open(f, encoding="utf-8") as x:
             for m in re.finditer(r"((?:^\.\. _[^\n]+:[ ]*\n\s*)+)([^\s.][^\n]*)\n([=\-~^\"'*+#])\3{2,}[ ]*$", x.read(), re.M):
                 for e in re.findall(r"^\.\. _([^\n]+):", m[1], re.M):
