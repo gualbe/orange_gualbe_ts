@@ -15,6 +15,8 @@ Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
      el tamaño de la ventana;
   4. qué modelo acierta más, con y sin variables exógenas y frente a un ARIMA;
   5. cómo aplicar a datos nuevos un modelo con variables del Constructor.
+- El **manual de usuario** explica los cinco ejemplos y con qué ejercicio se
+  corresponde cada uno.
 
 ## 0.3.2 (2026-12-23)
 

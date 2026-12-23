@@ -22,7 +22,7 @@ PAGINAS = {}
 if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):
     with open(sys.argv[3]) as f:
         PAGINAS = json.load(f)
-VERSION, FECHA = "0.3.2", "Diciembre de 2026"
+VERSION, FECHA = "0.4.0", "Diciembre de 2026"
 TITULO = "Manual de usuario de orange_gualbe_ts"
 
 
@@ -170,9 +170,29 @@ tabla(["Fichero", "Qué contiene"], [
 aviso("nota", "Todos los datos son **simulados** para este manual: la heladería y la "
       "ciudad no existen. A cambio, sabemos qué hay dentro de ellos y podemos comprobar "
       "si los modelos lo encuentran.")
-aviso("consejo", "Al abrir un flujo resuelto, algunos widgets esperan tu orden: en los "
-      "ejercicios **2 y 3**, abre «Variables Lag/Lead» y pulsa «Aplicar»; en el **8** y "
-      "en el **reto**, abre «Model Evaluation» y pulsa «Apply».")
+aviso("consejo", "Al abrir los flujos resueltos de los ejercicios **2 y 3**, abre «Variables "
+      "Lag/Lead» y pulsa «Aplicar»: hasta entonces no hay resultados. El **8** y el "
+      "**reto** se calculan solos, pero tardan unos segundos.")
+h2("Los flujos de ejemplo del add-on")
+parrafo("Desde la versión 0.4.0, el add-on trae **cinco flujos de ejemplo**. No hay que "
+        "copiar nada: en Orange, abre el menú «Help» → «Example Workflows» y busca los que "
+        "empiezan por «Utilidades de Series Temporales». Llevan sus datos dentro y notas en "
+        "el lienzo que dicen qué mirar.", seguido=True)
+tabla(["N.º", "Ejemplo", "Qué enseña", "En este manual"], [
+    ["1", "Retardos y adelantos", "Las ventas de ayer y de mañana, en cada fila",
+     "Ejercicio 2: mismos datos y operaciones"],
+    ["2", "Indicadores y su grafo", "Una alerta de ventas flojas y de qué depende",
+     "Ejercicio 5: mismos datos, con cuatro de sus variables"],
+    ["3", "Pronóstico a 14 días", "Cuánto cambia el pronóstico con T = 7 y con T = 1",
+     "Ejercicio 7, solo con los datos desde septiembre de 2025"],
+    ["4", "¿Qué modelo acierta más?", "Una regresión con y sin exógenas, y un ARIMA",
+     "Ejercicio 8: mismos datos, con 20 pruebas en vez de 50"],
+    ["5", "Aplicar a datos nuevos", "Un modelo ajustado con 2024 predice 2025",
+     "Ejercicio 6: la misma trampa, con una sola tienda"]],
+    [1.1, 4.4, 5.6, 5.5], cuerpo=9, centradas=(0,))
+aviso("nota", "En los ejemplos 3, 4 y 5 las cifras no coinciden con las de los ejercicios, "
+      "porque cambian los datos o el número de pruebas. En el 1, empieza por pulsar "
+      "«Aplicar» en «Variables Lag/Lead».")
 h2("Cómo leer este manual")
 lista("Orange está en inglés y este add-on en español: los nombres aparecen **tal como "
       "los verás en pantalla**, en «este color».",
@@ -908,7 +928,8 @@ h2("Dónde seguir")
 lista("Código, novedades y avisos de errores: https://github.com/gualbe/orange_gualbe_ts",
       "Paquete: https://pypi.org/project/orange-gualbe-ts/",
       "Orange: https://orangedatamining.com",
-      "Ayuda de cada widget, dentro de Orange: tecla **F1**.")
+      "Ayuda de cada widget, dentro de Orange: tecla **F1**.",
+      "Flujos de ejemplo, dentro de Orange: «Help» → «Example Workflows».")
 
 escribe_indice(ancla, PAGINAS)
 doc.save(SALIDA)

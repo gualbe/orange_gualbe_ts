@@ -62,8 +62,8 @@ def misma_tabla(que, a, b):
 
 def evaluacion(f, esperado, pronostico):
     e = f.de("Model Evaluation")
-    e.commit.now()
-    m = e.model
+    m = e.model         # sin pulsar «Apply»: al abrir el flujo se calcula solo
+    comun.check(m.rowCount() > 0, "Model Evaluation no se ha calculado al abrir")
     filas = {m.headerData(i, Qt.Vertical): list(v) for i, v in enumerate(m)}
     for nombre, *cifras in esperado[1:]:
         if nombre in filas and "in-sample" not in nombre:
