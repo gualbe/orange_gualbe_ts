@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="Ejercicio 8. Publicidad y comparación de modelos" description="Manual de orange_gualbe_ts">
+	<nodes>
+		<node id="0" name="File" qualified_name="Orange.widgets.data.owfile.OWFile" project_name="Orange3" version="" title="File (heladeria.csv)" position="(80, 690)" />
+		<node id="1" name="Form Timeseries" qualified_name="orangecontrib.timeseries.widgets.owtabletotimeseries.OWTableToTimeseries" project_name="Orange3-Timeseries" version="" title="Form Timeseries" position="(230, 690)" />
+		<node id="2" name="Linear Regression" qualified_name="Orange.widgets.model.owlinearregression.OWLinearRegression" project_name="Orange3" version="" title="Linear Regression" position="(210, 90)" />
+		<node id="3" name="Random Forest" qualified_name="Orange.widgets.model.owrandomforest.OWRandomForest" project_name="Orange3" version="" title="Random Forest" position="(210, 330)" />
+		<node id="4" name="Predicción vía Regresión" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owregressionmodel.OWRegressionModel" project_name="orange_gualbe_ts" version="" title="Lineal, solo ventas" position="(430, 40)" />
+		<node id="5" name="Predicción vía Regresión" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owregressionmodel.OWRegressionModel" project_name="orange_gualbe_ts" version="" title="Lineal, exógenas 2" position="(430, 150)" />
+		<node id="6" name="Predicción vía Regresión" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owregressionmodel.OWRegressionModel" project_name="orange_gualbe_ts" version="" title="Lineal, exógenas 7" position="(430, 260)" />
+		<node id="7" name="Predicción vía Regresión" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owregressionmodel.OWRegressionModel" project_name="orange_gualbe_ts" version="" title="Bosque, exógenas 7" position="(430, 370)" />
+		<node id="8" name="ARIMA Model" qualified_name="orangecontrib.timeseries.widgets.owarimamodel.OWARIMAModel" project_name="Orange3-Timeseries" version="" title="ARIMA Model" position="(430, 480)" />
+		<node id="9" name="VAR Model" qualified_name="orangecontrib.timeseries.widgets.owvarmodel.OWVARModel" project_name="Orange3-Timeseries" version="" title="VAR Model" position="(430, 590)" />
+		<node id="10" name="Model Evaluation" qualified_name="orangecontrib.timeseries.widgets.owmodelevaluation.OWModelEvaluation" project_name="Orange3-Timeseries" version="" title="Model Evaluation" position="(640, 690)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="1" source_node_id="1" sink_node_id="10" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="2" source_node_id="1" sink_node_id="4" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="3" source_node_id="1" sink_node_id="5" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="4" source_node_id="1" sink_node_id="6" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="5" source_node_id="1" sink_node_id="7" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="6" source_node_id="1" sink_node_id="8" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="7" source_node_id="1" sink_node_id="9" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="8" source_node_id="2" sink_node_id="4" source_channel="Learner" sink_channel="Learner" enabled="true" source_channel_id="learner" sink_channel_id="learner" />
+		<link id="9" source_node_id="2" sink_node_id="5" source_channel="Learner" sink_channel="Learner" enabled="true" source_channel_id="learner" sink_channel_id="learner" />
+		<link id="10" source_node_id="2" sink_node_id="6" source_channel="Learner" sink_channel="Learner" enabled="true" source_channel_id="learner" sink_channel_id="learner" />
+		<link id="11" source_node_id="3" sink_node_id="7" source_channel="Learner" sink_channel="Learner" enabled="true" source_channel_id="learner" sink_channel_id="learner" />
+		<link id="12" source_node_id="4" sink_node_id="10" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="13" source_node_id="5" sink_node_id="10" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="14" source_node_id="6" sink_node_id="10" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="15" source_node_id="7" sink_node_id="10" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="16" source_node_id="8" sink_node_id="10" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="17" source_node_id="9" sink_node_id="10" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+	</links>
+	<annotations />
+	<thumbnail />
+	<node_properties>
+		<properties node_id="0" format="pickle">gASV9AMAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjACUjAZwcmVmaXiUjAdiYXNlZGlylIwHcmVscGF0aJSMDWhlbGFkZXJpYS5jc3aUjAV0aXRs
+ZZRoCowFc2hlZXSUaAqMC2ZpbGVfZm9ybWF0lE51YmGMC3JlY2VudF91cmxzlF2UjBNzYXZlZFdp
+ZGdldEdlb21ldHJ5lE6MC3NoZWV0X25hbWVzlH2UjAZzb3VyY2WUSwCMA3VybJRoCowNZG9tYWlu
+X2VkaXRvcpR9lIwLX192ZXJzaW9uX1+USwGMEGNvbnRleHRfc2V0dGluZ3OUXZQojBVvcmFuZ2V3
+aWRnZXQuc2V0dGluZ3OUjAdDb250ZXh0lJOUKYGUfZQojAZ2YWx1ZXOUfZQojAl2YXJpYWJsZXOU
+XZRoGX2UaCVdlChdlCiMBUZlY2hhlIwUT3JhbmdlLmRhdGEudmFyaWFibGWUjAxUaW1lVmFyaWFi
+bGWUk5RLAGgKiGVdlCiMC1RlbXBlcmF0dXJhlGgrjBJDb250aW51b3VzVmFyaWFibGWUk5RLAGgK
+iGVdlCiMClB1YmxpY2lkYWSUaDFLAGgKiGVdlCiMB0Zlc3Rpdm+UaCuMEERpc2NyZXRlVmFyaWFi
+bGWUk5RLAIwHbm8sIHPDrZSJZV2UKIwGVmVudGFzlGgxSwFoCohlZXNoG0sBdYwKYXR0cmlidXRl
+c5QoaCpLBIaUaC9LAoaUaDNLAoaUaDVdlCiMAm5vlIwDc8OtlGWGlGg6SwKGlHSUjAVtZXRhc5Qp
+jApjbGFzc192YXJzlCmMEm1vZGlmaWVkX3ZhcmlhYmxlc5RdlHViaCApgZR9lChoI32UKGglXZRo
+GX2UaCVdlChdlCiMDHNlcGFsIGxlbmd0aJRoMUsAaAqIZV2UKIwLc2VwYWwgd2lkdGiUaDFLAGgK
+iGVdlCiMDHBldGFsIGxlbmd0aJRoMUsAaAqIZV2UKIwLcGV0YWwgd2lkdGiUaDFLAGgKiGVdlCiM
+BGlyaXOUaDdLAYwsSXJpcy1zZXRvc2EsIElyaXMtdmVyc2ljb2xvciwgSXJpcy12aXJnaW5pY2GU
+iWVlc2gbSwF1aDsoaFBLAoaUaFJLAoaUaFRLAoaUaFZLAoaUdJRoRSloRmhYXZQojAtJcmlzLXNl
+dG9zYZSMD0lyaXMtdmVyc2ljb2xvcpSMDklyaXMtdmlyZ2luaWNhlGWGlIWUaEddlHViZXUu
+</properties>
+		<properties node_id="1" format="literal">{'attribute': 'Fecha', 'autocommit': True, 'controlAreaVisible': True, 'implied_sequence': 0, 'include_extra_part': True, 'savedWidgetGeometry': None, 'start_date': (2000, 1, 1), 'start_time': (0, 0, 0), 'steps': 1, 'unit': 'Seconds', '__version__': 1}</properties>
+		<properties node_id="2" format="literal">{'alpha_index': 0, 'auto_apply': True, 'autosend': True, 'controlAreaVisible': True, 'fit_intercept': True, 'l2_ratio': 0.5, 'learner_name': '', 'reg_type': 0, 'ridge': False, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="3" format="literal">{'auto_apply': True, 'class_weight': False, 'controlAreaVisible': True, 'index_output': 0, 'learner_name': '', 'max_depth': 3, 'max_features': 5, 'min_samples_split': 5, 'n_estimators': 10, 'savedWidgetGeometry': None, 'use_max_depth': False, 'use_max_features': False, 'use_min_samples_split': True, 'use_random_state': True, '__version__': 1}</properties>
+		<properties node_id="4" format="literal">{'ar_order': 7, 'autocommit': True, 'controlAreaVisible': True, 'exog_ar_order': 0, 'forecast_confint': 95, 'forecast_steps': 3, 'learner_name': 'Lineal, solo ventas', 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="5" format="literal">{'ar_order': 7, 'autocommit': True, 'controlAreaVisible': True, 'exog_ar_order': 2, 'forecast_confint': 95, 'forecast_steps': 3, 'learner_name': 'Lineal, exógenas 2', 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="6" format="literal">{'ar_order': 7, 'autocommit': True, 'controlAreaVisible': True, 'exog_ar_order': 7, 'forecast_confint': 95, 'forecast_steps': 3, 'learner_name': 'Lineal, exógenas 7', 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="7" format="literal">{'ar_order': 7, 'autocommit': True, 'controlAreaVisible': True, 'exog_ar_order': 7, 'forecast_confint': 95, 'forecast_steps': 3, 'learner_name': 'Bosque, exógenas 7', 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="8" format="literal">{'autocommit': True, 'controlAreaVisible': True, 'd': 0, 'forecast_confint': 95, 'forecast_steps': 3, 'learner_name': '', 'p': 1, 'q': 0, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="9" format="literal">{'autocommit': True, 'controlAreaVisible': True, 'forecast_confint': 95, 'forecast_steps': 3, 'ic': 0, 'learner_name': '', 'maxlags': 7, 'savedWidgetGeometry': None, 'trend': 0, '__version__': 1}</properties>
+		<properties node_id="10" format="literal">{'autocommit': False, 'controlAreaVisible': True, 'forecast_steps': 1, 'n_folds': 50, 'savedWidgetGeometry': b'\x01\xd9\xd0\xcb\x00\x03\x00\x00\x00\x00\x03\xd5\x00\x00\x02`\x00\x00\x07\xa8\x00\x00\x04\r\x00\x00\x03\xd5\x00\x00\x02`\x00\x00\x07\xa8\x00\x00\x04\r\x00\x00\x00\x00\x00\x00\x00\x00\n\x00\x00\x00\x03\xd5\x00\x00\x02`\x00\x00\x07\xa8\x00\x00\x04\r', '__version__': 1}</properties>
+	</node_properties>
+	<session_state>
+		<window_groups />
+	</session_state>
+</scheme>

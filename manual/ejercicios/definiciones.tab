@@ -1,0 +1,12 @@
+Variable	Expression
+string	string
+meta	meta
+Fecha	
+Temperatura	
+Publicidad	
+Festivo	
+Ventas	
+media_semana	mean(Ventas, -7, -1)
+mismo_dia	shift(Ventas, -7)
+efecto_pub	(2 * shift(Publicidad, -1) + shift(Publicidad, -2)) / 3
+es_festivo	"1 if Festivo == ""sí"" else 0"
