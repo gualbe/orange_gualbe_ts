@@ -115,6 +115,7 @@ article h4 { font-size: 17px; font-weight: 700; margin: 24px 0 8px; }
 .tablewrap { overflow-x: auto; margin: 18px 0 24px; border: 1px solid var(--rule); border-radius: 9px; }
 table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.5; }
 thead th { text-align: left; background: var(--ink); color: #fff; padding: 9px 13px; }
+thead th code { background: rgba(255, 255, 255, .16); }
 tbody th, tbody td { text-align: left; padding: 9px 13px; border-top: 1px solid var(--rule); vertical-align: top; }
 tbody th { font-weight: 700; }
 tbody tr:first-child > * { border-top: 0; }
@@ -208,6 +209,7 @@ figcaption { font-size: 14px; line-height: 1.45; color: var(--ink-2); text-align
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tbody tr, tbody tr:nth-child(even) { border: 1px solid var(--rule); border-radius: 9px; padding: 10px 14px; margin: 0 0 10px; background: #fff; }
   tbody th, tbody td { border: 0; padding: 3px 0; }
+  tbody td:has(> div:empty) { display: none; }      /* sin dato, tampoco su rótulo */
   tbody td:not([data-c=""])::before { content: attr(data-c); display: block; font-size: 13px; color: var(--ink-2); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
