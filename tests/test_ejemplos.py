@@ -64,6 +64,12 @@ for ejemplo in EJEMPLOS:
     faltan = {n.title: lienzo.ajustes_que_faltan(esquema).get(n.title)
               for n in esquema.nodes if lienzo.es_propio(n)}
     check(not any(faltan.values()), f"fija todos los ajustes del add-on {faltan if any(faltan.values()) else ''}")
+    enviados = [id(v) for e in esquema.links
+                for v in esquema.signal_manager.link_contents(e).values()]
+    lienzo.espera(esquema, calma=1)
+    check(enviados == [id(v) for e in esquema.links
+                       for v in esquema.signal_manager.link_contents(e).values()],
+          "al dar por abierto el flujo ya había acabado todo el cálculo")
     check(segundos < MAXIMO, f"se abre en {segundos:.1f} s")
     usados |= {n.description.qualified_name for n in esquema.nodes if lienzo.es_propio(n)}
     abiertos[ejemplo["fichero"]] = esquema
@@ -233,4 +239,4 @@ def comprueba_contenido():
 comprueba_espera()
 comprueba_contenido()
 print("OK" if not fallos else f"FAIL: {fallos}", flush=True)
-os._exit(1 if fallos else 0)    # sin destruir el lienzo, que a veces cierra Python con un fallo
+lienzo.termina(1 if fallos else 0)

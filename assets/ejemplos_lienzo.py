@@ -15,6 +15,7 @@ reales (``tests/comprobar_wheel_ejemplos.py``).
 """
 import atexit
 import base64
+import copy
 import io
 import logging
 import os
@@ -51,8 +52,32 @@ if not INSTALADO:
 # --------------------------------------------------------------- aislamiento
 from AnyQt.QtCore import QCoreApplication, QRectF, QSettings, Qt  # noqa: E402
 
-_TEMPORAL = tempfile.mkdtemp(prefix="ejemplos_")
-atexit.register(shutil.rmtree, _TEMPORAL, ignore_errors=True)
+_TEMPORALES = []
+
+
+def temporal():
+    """Una carpeta que se borra al terminar, también con ``termina``."""
+    _TEMPORALES.append(tempfile.mkdtemp(prefix="ejemplos_"))
+    return _TEMPORALES[-1]
+
+
+@atexit.register
+def _borra():
+    for carpeta in _TEMPORALES:
+        shutil.rmtree(carpeta, ignore_errors=True)
+
+
+def termina(codigo=0):
+    """Sale sin destruir el lienzo, que a veces cierra Python con un fallo. ``os._exit`` se
+    salta ``atexit``: por eso borra antes las carpetas temporales."""
+    _borra()
+    sys.stdout.flush()
+    os._exit(codigo)
+
+
+_TEMPORAL = temporal()
+# Los add-ons bilingües guardan el idioma en ~/.config/<paquete>
+os.environ["XDG_CONFIG_HOME"] = _TEMPORAL
 QSettings.setDefaultFormat(QSettings.Format.IniFormat)
 QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, _TEMPORAL)
 QCoreApplication.setOrganizationName("ejemplos")
@@ -78,6 +103,8 @@ from orangewidget.workflow.discovery import WidgetDiscovery  # noqa: E402
 from orangewidget.workflow.widgetsscheme import WidgetsScheme  # noqa: E402
 
 config.set_default(Config())
+# El editor que usa ``dibuja`` crearía ahí ~/Library/Application Support/ejemplos
+config.data_dir = lambda: _TEMPORAL
 # File guarda objetos RecentPath, que solo caben en pickle: el aviso es normal
 logging.getLogger("orangecanvas.scheme.readwrite").setLevel(logging.CRITICAL)
 
@@ -148,6 +175,16 @@ def datos_del_ejemplo(fichero):
 
     Decláralo también en ``package-data``."""
     return dict(source=0, recent_paths=[RecentPath("", "basedir", fichero)])
+
+
+def elige_filas(variable, valor):
+    """Para ``prepara``: Select Rows se queda con las filas de ese valor (discreto)."""
+    def prepara(w):
+        var = w.data.domain[variable]
+        w.remove_all_rows()
+        w.add_row(var, 0, (var.values.index(valor) + 1,))
+        w.conditions_changed()
+    return prepara
 
 
 # -------------------------------------------------------------- abrir y esperar
@@ -261,13 +298,15 @@ def ajustes_que_faltan(esquema):
 
 
 # -------------------------------------------------------------------- generar
-def _limpia(ajustes):
+def _limpia(ajustes, contextos=False):
     """Quita lo que depende del ordenador o del día en que se genera."""
     ajustes = dict(ajustes)
     if "savedWidgetGeometry" in ajustes:
         ajustes["savedWidgetGeometry"] = None
     if "context_settings" in ajustes:       # llevan la hora; se rehacen al llegar los datos
-        ajustes["context_settings"] = []
+        ajustes["context_settings"] = ajustes["context_settings"][:1] if contextos else []
+        for contexto in ajustes["context_settings"]:
+            contexto.time = 0
     if "recent_paths" in ajustes:
         ajustes["recent_paths"] = [
             RecentPath("", r.prefix, r.relpath, sheet=r.sheet, file_format=r.file_format)
@@ -283,11 +322,16 @@ def genera(ejemplo, carpeta=CARPETA):
     ``ejemplo``: diccionario con ``fichero``, ``titulo``, ``descripcion``,
     ``nodos`` ``{id: (clase, título o None, (x, y), ajustes)}``,
     ``enlaces`` ``[(id, salida, id, entrada)]`` y ``notas`` ``[(x, y, ancho, alto, texto)]``;
-    si hace falta, ``avisos`` y ``vacios`` como en ``revisa``.
+    si hace falta, ``avisos`` y ``vacios`` como en ``revisa``, y ``prepara``
+    ``{id: función(widget)}`` para lo que solo se puede elegir con los datos ya cargados
+    (la clase objetivo, unas ediciones, los *contextos*: condiciones de Select Rows, ejes de
+    un gráfico…): la función lo pone en el widget y solo de esos nodos se guarda el contexto.
 
     Primero lo monta con los widgets de verdad, para que un ajuste, un canal o un enlace
     mal puesto falle aquí, y para guardar **todos** los ajustes: los que faltan en un
     .ows los toma Orange de los últimos que usó cada usuario.
+    Los que da ``nodos`` se guardan tal cual, aunque el widget los cambie al abrirse (p. ej.
+    los que rellena con lo de cada ordenador si están vacíos).
 
     Hay que generarlos con la Orange más antigua que se use (hoy, Orange.app 3.40): la
     nueva entiende los ajustes de la vieja, pero no al revés. File, por ejemplo, guarda
@@ -299,7 +343,7 @@ def genera(ejemplo, carpeta=CARPETA):
         # Sin versión, Orange los tomaría por ajustes de una versión antigua y los migraría
         version = getattr(name_lookup(desc.qualified_name), "settings_version", 1)
         nodos[clave] = SchemeNode(desc, title=titulo or desc.name, position=pos,
-                                  properties={"__version__": version, **ajustes})
+                                  properties={"__version__": version, **copy.deepcopy(ajustes)})
         vivo.add_node(nodos[clave])
         reales = vivo.widget_for_node(nodos[clave]).settingsHandler
         raros = set(ajustes) - set(reales.known_settings) - set(reales.provider.providers) \
@@ -311,6 +355,11 @@ def genera(ejemplo, carpeta=CARPETA):
         vivo.add_link(SchemeLink(nodos[de], nodos[de].output_channel(salida),
                                  nodos[a], nodos[a].input_channel(entrada)))
     espera(vivo)
+    prepara = ejemplo.get("prepara", {})
+    for clave in nodos:             # en orden: cada uno puede cambiar los datos del siguiente
+        if clave in prepara:
+            prepara[clave](vivo.widget_for_node(nodos[clave]))
+            espera(vivo)
     problemas = revisa(vivo, ejemplo.get("avisos", ()), ejemplo.get("vacios", ()))
     if problemas:
         raise RuntimeError(ejemplo["fichero"] + ":\n  " + "\n  ".join(problemas))
@@ -324,7 +373,9 @@ def genera(ejemplo, carpeta=CARPETA):
     for clave, nodo in nodos.items():
         w = vivo.widget_for_node(nodo)
         copias[clave] = SchemeNode(nodo.description, title=nodo.title, position=nodo.position,
-                                   properties=_limpia(w.settingsHandler.pack_data(w)))
+                                   properties=_limpia({**w.settingsHandler.pack_data(w),
+                                                       **ejemplo["nodos"][clave][3]},
+                                                      clave in prepara))
         esquema.add_node(copias[clave])
     for de, salida, a, entrada in ejemplo["enlaces"]:
         esquema.add_link(SchemeLink(copias[de], copias[de].output_channel(salida),

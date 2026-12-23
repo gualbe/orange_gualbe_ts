@@ -14,7 +14,7 @@ import csv
 import os
 import sys
 
-from ejemplos_lienzo import CARPETA, REPO, abre, datos_del_ejemplo, dibuja, genera
+from ejemplos_lienzo import CARPETA, REPO, abre, datos_del_ejemplo, dibuja, genera, termina
 
 LAG, CONSTRUCTOR, GRAFO, PREDICCION = (
     "OWLagVariables", "OWTimeFeatures", "OWDependencyGraph", "OWRegressionModel")
@@ -246,8 +246,7 @@ def main():
             esquema, _, segundos = abre(ruta)
             dibuja(esquema, os.path.join(imagenes, ejemplo["fichero"][:-4] + ".png"))
             print(f"  abierto en {segundos:.1f} s")
-    sys.stdout.flush()
-    os._exit(0)         # sin destruir el lienzo, que a veces cierra Python con un fallo
+    termina()
 
 
 if __name__ == "__main__":
