@@ -199,7 +199,8 @@ Neural Network…).
 - **Workflows de ejemplo:** en Orange, menú **Help → Example Workflows**. Son
   cinco, sus títulos empiezan por «Utilidades de Series Temporales» y van de los
   primeros retardos a aplicar un modelo a datos nuevos.
-- **Manual de usuario** con ejercicios paso a paso, en
+- **Manual de usuario** con ejercicios paso a paso:
+  [en la web](https://gualbe.github.io/orange_gualbe_ts/), con buscador, en
   [PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
   y [Word](https://github.com/gualbe/orange_gualbe_ts/raw/main/manual/Manual_usuario_orange_gualbe_ts.docx).
   Los datos y los flujos resueltos están en
@@ -252,6 +253,12 @@ monta con los widgets reales y los guarda, con sus datos, en
 ```bash
 python assets/generar_ejemplos.py
 ```
+
+**Manual.** El Word, el PDF y la web salen del mismo texto,
+`manual/fuentes/contenido.py`. Se rehacen con `manual/fuentes/crear.sh`, cuya
+cabecera explica los pasos (en macOS, con Orange y LibreOffice). La web se
+genera en `docs/`, que publica GitHub Pages: no la edites a mano ni la confundas
+con `doc/`, la ayuda de Orange.
 
 ## Publicar una versión nueva
 

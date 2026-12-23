@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Gualberto Asencio Cortés
 # Part of orange_gualbe_ts. See the LICENSE and NOTICE files for details.
-"""Abre los .ows resueltos desde una copia de su carpeta, como haría el lector, y
-comprueba que dan las cifras del manual (los ejN.json de ejercicios.py).
+"""Abre los .ows como haría el lector: descomprime cada zip de docs/descargas en una
+carpeta nueva. Comprueba que los resueltos dan las cifras del manual (los ejN.json de
+ejercicios.py) y que los de ejemplo encuentran sus datos (sus cifras las comprueba
+tests/test_ejemplos.py).
 
-Uso: python manual/fuentes/comprobar.py CARPETA_DE_IMAGENES [1 2 3…]"""
+Uso: python manual/fuentes/comprobar.py CARPETA_DE_IMAGENES [1 2 3… ejemplos]"""
+import glob
 import json
 import os
-import shutil
 import sys
 import tempfile
+import zipfile
 
 import lienzo
 from lienzo import Flujo, comun, esperar, registro, tabla
@@ -21,6 +24,7 @@ from Orange.evaluation import RMSE
 from orangewidget.workflow.widgetsscheme import WidgetsScheme
 
 IMG = sys.argv[1]
+DESCARGAS = os.path.join(lienzo.REPO, "docs", "descargas")
 TOLERANCIA = 0.02       # relativa: las versiones de las bibliotecas cambian
 
 
@@ -112,12 +116,43 @@ def comprueba(n, carpeta):
         comun.check(len(vistos) == (6 if n == 8 else 3), f"modelos: {vistos}")
 
 
+def ejemplo(ruta):
+    print(os.path.basename(ruta))
+    f = Abierto(ruta)
+    ficheros = [w for w in f.w.values() if w.name == "File"]
+    comun.check(ficheros, "no hay ningún File")
+    for w in ficheros:
+        leido = w.last_path()
+        comun.check(w.data is not None and len(w.data) > 0, f"{leido}: sin datos")
+        comun.check(os.path.samefile(os.path.dirname(leido), os.path.dirname(ruta)),
+                    f"{leido} no es el del zip")
+        print("  ", os.path.basename(leido), len(w.data), "filas")
+
+
+def descomprime(nombre, carpeta):
+    with zipfile.ZipFile(os.path.join(DESCARGAS, nombre)) as z:
+        z.extractall(carpeta)
+    (dentro,) = os.listdir(carpeta)     # cada zip trae todo en una carpeta
+    return os.path.join(carpeta, dentro)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        copia = os.path.join(tmp, "ejercicios")
-        shutil.copytree(lienzo.EJERCICIOS, copia)
-        for numero in sys.argv[2:] or range(1, 10):
-            comprueba(int(numero), copia)
+        for que in sys.argv[2:] or [*range(1, 10), "ejemplos"]:
+            if que == "ejemplos":
+                nombres = [os.path.basename(r) for r in glob.glob(os.path.join(DESCARGAS, "[0-9]-*.zip"))]
+                comun.check(len(nombres) == 5, f"ejemplos: {nombres}")
+                for nombre in sorted(nombres):
+                    carpeta = descomprime(nombre, os.path.join(tmp, nombre[:-4]))
+                    ejemplo(os.path.join(carpeta, nombre[:-4] + ".ows"))
+            else:
+                nombre = f"ejercicio{que}" if int(que) < 9 else "ejercicio9_reto"
+                comprueba(int(que), descomprime(nombre + ".zip", os.path.join(tmp, nombre)))
+        # la carpeta completa: los mismos ficheros que los sueltos
+        todo = descomprime("ejercicios.zip", os.path.join(tmp, "todo"))
+        dentro = set(os.listdir(todo))
+        comun.check(dentro == {f for f in os.listdir(lienzo.EJERCICIOS) if not f.startswith(".")},
+                    f"ejercicios.zip: {dentro}")
     sys.stdout.flush()
     try:
         comun.fin()

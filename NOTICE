@@ -114,3 +114,14 @@ Random Forest) and from Orange3-Timeseries (Form Timeseries, ARIMA Model and
 Model Evaluation). Those icons belong to the Bioinformatics Laboratory,
 University of Ljubljana, and are distributed under the GNU General Public
 License, version 3 or later, as part of Orange and Orange3-Timeseries.
+
+The user manual (manual/ and its web version in docs/), which is not included
+in the distributed package either, shows screenshots of Orange with its icons,
+under the same terms. Its web version includes these fonts, in WOFF2 format,
+each under the SIL Open Font License, version 1.1; the license texts are next
+to the fonts, in manual/fuentes/web/estatico/fuentes/ and docs/assets/fuentes/:
+
+- Bricolage Grotesque, Copyright 2022 The Bricolage Grotesque Project Authors
+  (https://github.com/ateliertriay/bricolage).
+- Red Hat Text and Red Hat Mono, Copyright 2024 The Red Hat Project Authors
+  (https://github.com/RedHatOfficial/RedHatFont).
