@@ -200,7 +200,8 @@ class Sitio:
         self.final, self.c = os.path.abspath(salida), config
         self.salida = self.final + ".nuevo"         # si algo falla, lo que había sigue entero
         self.paginas, self.pag, self.nfig = [], None, 0
-        self._destinos, self._img = {}, {}
+        self._destinos, self._alias, self._img = {}, {}, {}
+        self.de_la_ayuda, self._sueltas = set(), set()       # claves de sus :ref:, y los que no enlazan
         # solo se sustituye una carpeta que haya escrito este mismo programa
         if os.path.isdir(self.final) and os.listdir(self.final) and not os.path.isfile(
                 os.path.join(self.final, "assets", "indice.js")):
@@ -218,6 +219,8 @@ class Sitio:
                 claves.append("capitulo " + m[2])
         for k in claves:
             self._destinos.setdefault(k, destino)
+        if m:                               # «3.5. Título» se encuentra también como «Título»
+            self._alias.setdefault(clave(titulo)[m.end():], []).append(destino)
 
     def _nueva(self, pagina):
         if pagina.ruta in {p.ruta for p in self.paginas} | {"assets", "descargas", ""}:
@@ -319,7 +322,7 @@ class Sitio:
         if extra:
             nombres = [f"`{os.path.basename(x)}`" for x in extra]
             lista = " y ".join(filter(None, [", ".join(nombres[:-1]), nombres[-1]]))
-            self.p(f"Descomprime el zip entero antes de abrir `{os.path.basename(ruta)}`: lleva también {lista}.", nota=True)
+            self.p(f"Hay que descomprimir el zip entero antes de abrir `{os.path.basename(ruta)}`: lleva también {lista}.", nota=True)
 
     def _empaqueta(self, ruta, extra):
         base = os.path.splitext(os.path.basename(ruta))[0]
@@ -434,8 +437,13 @@ class Sitio:
             d, t = html.unescape(m[1]), m[2]
             if "://" in d:
                 return f'<a href="{esc(d)}">{t}</a>'
-            x = self._destinos.get(clave(d.lstrip("?")))
+            k = clave(d.lstrip("?"))
+            x = self._destinos.get(k)
+            if x is None and len(self._alias.get(k, ())) == 1:      # con dos, no se sabe cuál es
+                x = self._alias[k][0]
             if x is None:
+                if k in self.de_la_ayuda:
+                    self._sueltas.add(f"{d[1:]} (en {pagina.titulo})")
                 if d[0] == "?" or re.fullmatch(r"(ejercicio )?[\d.]+", d):
                     return t                # otra página de la ayuda, o un número que no es de este manual
                 raise ValueError(f"enlace a «{d}», que no existe ({pagina.titulo})")
@@ -624,4 +632,6 @@ class Sitio:
             os.rmdir(d)
         shutil.rmtree(self.final, ignore_errors=True)
         os.replace(self.salida, self.final)
+        if self._sueltas:
+            print("referencias de la ayuda sin enlace:", "; ".join(sorted(self._sueltas)))
         return self.final

@@ -50,7 +50,7 @@
     lista.replaceChildren.apply(lista, r.slice(0, MAXIMO).map(resultado));
     lista.hidden = !r.length;
     nav.hidden = hay;
-    cuenta.textContent = !hay ? '' : !r.length ? 'No aparece en el manual. Prueba con otra palabra.'
+    cuenta.textContent = !hay ? '' : !r.length ? 'No aparece en el manual. Se puede probar con otra palabra.'
       : r.length === 1 ? '1 apartado' : r.length > MAXIMO ? 'Los ' + MAXIMO + ' mejores de ' + r.length + ' apartados'
         : r.length + ' apartados';
   }

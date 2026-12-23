@@ -8,13 +8,16 @@ Fichero común a los add-ons ``orange_gualbe_*``. De la ayuda bilingüe (bloques
 con ``lang-es`` y ``lang-en``) solo toma el español. Lo que no sabe convertir da un error: así
 nada de la ayuda se pierde sin que se note.
 """
+import functools
+import glob
 import os
+import re
 
 from docutils import nodes
 from docutils.core import publish_doctree
 from docutils.parsers.rst import roles
 
-from .sitio import Html, _pendiente, esc
+from .sitio import Html, _pendiente, clave, esc
 
 TONOS = dict(note=("azul", "Nota"), tip=("verde", "Consejo"), hint=("verde", "Consejo"),
              important=("acento", "Importante"), warning=("rojo", "Atención"),
@@ -34,6 +37,18 @@ for r in ("ref", "doc"):
     roles.register_local_role(r, _ref)
 for r in ("guilabel", "menuselection"):
     roles.register_local_role(r, lambda n, c, t, *a, **k: ([nodes.strong(c, t)], []))
+
+
+@functools.lru_cache(None)
+def _etiquetas(carpeta):
+    """{etiqueta: título que la sigue} de los .rst de una carpeta y de la que la contiene."""
+    r = {}
+    for f in glob.glob(os.path.join(carpeta, "*.rst")) + glob.glob(os.path.join(os.path.dirname(carpeta), "*.rst")):
+        with open(f, encoding="utf-8") as x:
+            for m in re.finditer(r"((?:^\.\. _[^\n]+:[ ]*\n\s*)+)([^\s.][^\n]*)\n([=\-~^\"'*+#])\3{2,}[ ]*$", x.read(), re.M):
+                for e in re.findall(r"^\.\. _([^\n]+):", m[1], re.M):
+                    r.setdefault(" ".join(e.strip("`").split()).casefold(), m[2].strip())
+    return r
 
 
 def _linea(n):
@@ -60,8 +75,10 @@ def ayuda(sitio, ruta, nivel=3, omite=(), rubricas=None, referencias=None, negri
 
     ``nivel``: el de sus apartados. ``omite``: títulos de apartados que no hacen falta.
     ``rubricas``: nivel de cada ``rubric`` según su clase; sin él, el nivel en curso.
-    ``referencias``: etiqueta de un ``:ref:`` → título de la página o del apartado del manual al
-    que lleva, que hace también de texto si la referencia no trae el suyo.
+    ``referencias``: solo para los ``:ref:`` a algo que en el manual se titula de otra forma que
+    en la ayuda. Etiqueta → título (o número) en el manual, o (título, texto que se lee). Los
+    demás se enlazan solos, y los que no están en el manual quedan como texto; ``escribe()``
+    los enumera.
     ``negritas``: los párrafos que son solo una negrita salen como apartados.
 
     Se salta las imágenes que ya estén en la página.
@@ -71,13 +88,25 @@ def ayuda(sitio, ruta, nivel=3, omite=(), rubricas=None, referencias=None, negri
             report_level=3, halt_level=3, file_insertion_enabled=True, raw_enabled=False))
     faltan = set(omite)
     destinos = {" ".join(k.split()).casefold(): v for k, v in (referencias or {}).items()}
+    titulos = _etiquetas(os.path.dirname(os.path.abspath(ruta)))
+    bilingue = any("lang-es" in x["classes"] for x in doc.findall(nodes.container))
     for x in doc.findall(nodes.reference):
-        titulo = destinos.get(x.get("etiqueta", "").casefold())
-        if titulo:
-            x["refuri"] = titulo            # si el manual no tiene ese título, será un error
+        if "etiqueta" not in x:
+            continue
+        k = x["etiqueta"].casefold()
+        if k in destinos:                   # si el manual no tiene ese título, será un error
+            d = destinos[k]
+            x["refuri"], texto = (d, d) if isinstance(d, str) else d
             del x["etiqueta"]
-            if not x["propio"]:
-                x.children = [nodes.Text(titulo)]
+        elif k in titulos:                  # lo que pondría Sphinx: el título de esa página
+            texto = titulos[k].split(" / ")[-1] if bilingue else titulos[k]
+            x["etiqueta"] = texto
+        else:
+            texto = x["etiqueta"]
+        if "etiqueta" in x:
+            sitio.de_la_ayuda.add(clave(x["etiqueta"]))
+        if not x["propio"]:
+            x.children = [nodes.Text(texto)]
 
     def celda(n):
         """HTML de una celda o de un elemento de lista, que puede llevar de todo dentro."""

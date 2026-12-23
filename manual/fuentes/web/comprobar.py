@@ -78,7 +78,7 @@ class Pagina(HTMLParser):
     def __init__(self, ruta):
         super().__init__()
         self.ids, self.enlaces, self.recursos, self.imagenes = Counter(), [], [], []
-        self.titulos, self.pies, self.texto, self.meta = [], [], [], {}
+        self.titulos, self.pies, self.texto, self.prosa, self.meta = [], [], [], [], {}
         self.pila, self.scripts, self.idioma, self.title = [], [], None, ""
         self.en_articulo, self.tablas = 0, 0
         with open(ruta, encoding="utf-8") as f:
@@ -120,6 +120,7 @@ class Pagina(HTMLParser):
             self.tablas += 1
         if tag in BLOQUES:
             self.texto.append("\n")
+            self.prosa.append("\n")
 
     def handle_endtag(self, tag):
         if tag in VACIAS:
@@ -141,6 +142,7 @@ class Pagina(HTMLParser):
             return
         if self.en_articulo:
             self.texto.append(d)
+            self.prosa.append("·" if "code" in t or "pre" in t else d)      # sin el código
             if any(x in ("h1", "h2", "h3", "h4", "h5") for x in t):
                 self.titulos[-1][1] += d
         if "figcaption" in t:
@@ -174,7 +176,7 @@ def revisa_paginas(docs):
             falla(n, "lleva un script incrustado")
         if re.search(r"[\0\1\2]", p.fuente):
             falla(n, "ha quedado una marca de enlace sin resolver")
-        for x in re.findall(r"\*\*[^*\n<]+\*\*|(?<![\w`])__\w[^_\n<]*__", "".join(p.texto)):
+        for x in re.findall(r"\*\*[^*\n<]+\*\*|(?<![\w`])__\w[^_\n<]*__", "".join(p.prosa)):
             falla(n, f"marcas sin convertir: {x}")
 
         for href, a in p.enlaces:

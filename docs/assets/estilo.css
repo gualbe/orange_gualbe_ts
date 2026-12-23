@@ -27,7 +27,7 @@ html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16.5px/1.6 var(--body); }
 [hidden] { display: none !important; }
 a { color: var(--link); text-underline-offset: 2px; overflow-wrap: break-word; }
-article li, article td, article p { overflow-wrap: anywhere; }
+article li, article p { overflow-wrap: anywhere; }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 3px; }
 h1, h2, h3, h4 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; scroll-margin-top: 16px; }
 code { font-family: var(--mono); font-size: .88em; background: var(--wash); padding: .08em .32em; border-radius: 4px; overflow-wrap: anywhere; }
@@ -118,6 +118,8 @@ thead th { text-align: left; background: var(--ink); color: #fff; padding: 9px 1
 tbody th, tbody td { text-align: left; padding: 9px 13px; border-top: 1px solid var(--rule); vertical-align: top; }
 tbody th { font-weight: 700; }
 tbody tr:first-child > * { border-top: 0; }
+/* ninguna columna más estrecha que su palabra más larga: si no cabe, la tabla se desplaza */
+.tablewrap :is(th, td), .tablewrap :is(th, td) :is(p, li, code) { overflow-wrap: break-word; }
 tbody tr:nth-child(even) { background: #f8fafb; }
 
 /* ---------- figuras ---------- */
@@ -150,7 +152,7 @@ figcaption { font-size: 14px; line-height: 1.45; color: var(--ink-2); text-align
 .cover .meta { margin: 16px 0 0; font-size: 14.5px; color: var(--ink-2); }
 .cover .ampliar { margin-top: 30px; }
 .cover .ampliar img { border: 1px solid #c4ccd3; border-radius: 8px; }
-.cta { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.cta { margin: 22px 0 18px; display: flex; flex-wrap: wrap; gap: 10px; }
 .btn { display: inline-block; padding: 10px 17px; border-radius: 8px; border: 1px solid var(--ink); color: var(--ink); text-decoration: none;
        font-weight: 700; font-size: 15.5px; background: #fff; }
 .btn small { font-weight: 400; }
@@ -201,6 +203,7 @@ figcaption { font-size: 14px; line-height: 1.45; color: var(--ink-2); text-align
   .ancla { display: none; }
   /* cada fila, un bloque con el nombre de la columna encima de cada dato */
   .tablewrap { border: 0; border-radius: 0; overflow: visible; }
+  .tablewrap :is(th, td), .tablewrap :is(th, td) :is(p, li, code) { overflow-wrap: anywhere; }
   table, tbody, tbody tr, tbody th, tbody td { display: block; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tbody tr, tbody tr:nth-child(even) { border: 1px solid var(--rule); border-radius: 9px; padding: 10px 14px; margin: 0 0 10px; background: #fff; }
@@ -216,6 +219,7 @@ figcaption { font-size: 14px; line-height: 1.45; color: var(--ink-2); text-align
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   figure, .caja, tr, .pasos > li, .ficha { break-inside: avoid; }
   h1, h2, h3, h4 { break-after: avoid; }
+  .tablewrap :is(th, td), .tablewrap :is(th, td) :is(p, li, code) { overflow-wrap: anywhere; }
   .lado { grid-template-columns: minmax(0, 1fr) minmax(0, 6.5cm); }
   figure img { max-height: 17cm; width: auto; max-width: 100%; margin: 0 auto; }
 }
