@@ -134,11 +134,12 @@ Antes de tocar widgets, ayuda o empaquetado lee
 
 - `orangecontrib/orange_gualbe_ts/`: `models.py`, `expressions.py`,
   `timefeatures.py`, `dependencies.py`, `widgets/` (widgets, `_concurrent.py` e
-  `icons/`).
+  `icons/`) y `tutorials/` (los ejemplos, generados).
 - `doc/`: fuentes Sphinx; HTML en `orangecontrib/orange_gualbe_ts/_help/html`
-  (ignorado en git).
+  (ignorado en git). No la confundas con `docs/`, la web del manual.
 - `assets/`: imágenes del README, regenerables con
-  `python assets/generar_imagenes.py --capturas`.
+  `python assets/generar_imagenes.py --capturas`, y los scripts de los ejemplos.
+- `manual/` y `docs/`: el manual de usuario (ver abajo). No viajan en el paquete.
 - `tests/`: uno por widget o núcleo. Importan primero `comun.py`, que usa el código
   del repo, aísla los ajustes de los widgets y fija los bloques de conversión en
   5000 filas en las dos apps.
@@ -151,6 +152,32 @@ Antes de tocar widgets, ayuda o empaquetado lee
   - `test_regressionmodel.py`: Predicción frente a un cálculo a mano, sin fuga
     (también con huecos y dentro de `model_evaluation`), learner, avisos, ajustes y
     Data Sampler real.
+  - `test_ejemplos.py`: abre los ejemplos y contrasta lo que dicen sus notas.
+    `comprobar_wheel_ejemplos.py <whl>` los abre desde el wheel (no lo pasa `probar.sh`).
+
+## Ejemplos (Help → Example Workflows)
+
+Cinco `.ows` con sus datos en `tutorials/`. No los edites a mano ni desde el lienzo: se
+describen en `assets/generar_ejemplos.py` y se rehacen con el Python de **Orange.app**
+(los guardados con la 3.41 no valdrían para la 3.40). Sus cifras están en las notas del
+lienzo, en `test_ejemplos.py` y en el manual: si cambia una, cambian las tres.
+
+## Manual de usuario (`manual/`: Word y PDF; `docs/`: web)
+
+- Todo el texto está en `manual/fuentes/contenido.py`, junto con `VERSION` y `FECHA`.
+  `maqueta.py` lo pasa a Word y `manual_web.py` a HTML. Cada widget añade en la web su
+  `.rst` de `doc/`: si cambia la ayuda, rehaz la web.
+- Los flujos resueltos de `manual/ejercicios/` y las cifras salen de `ejercicios.py`; los
+  gráficos, de `graficos.py`.
+- Para rehacerlo, los pasos están en la cabecera de `manual/fuentes/crear.sh`; con `web`
+  como segundo argumento solo rehace `docs/`. Después, `comprobar.py` en las dos apps:
+  abre cada flujo desde el zip que se descarga y compara sus cifras. `probar.sh` no
+  comprueba el manual.
+- No edites a mano `docs/` (se borra y se regenera) ni `manual/fuentes/web/`: es el
+  generador común, copiado de fs. Los cambios se piden a la sesión de fs y se vuelve a
+  copiar la carpeta entera.
+- `docs/` es para GitHub Pages, sin activar hasta que se publique la 0.4.0:
+  https://gualbe.github.io/orange_gualbe_ts/
 
 ## Pruebas
 
@@ -169,20 +196,22 @@ con una mezcla de ARIMA, VAR y `RegressionForecaster`.
 
 Iguales en todos salvo el nombre del paquete: `.github/workflows/publish.yml`,
 `.gitignore`, `LICENSE`, `doc/conf.py` (salvo idioma y estáticos), la estructura de
-`pyproject.toml`, la cabecera de `widgets/__init__.py` (`WIDGET_HELP_PATH`) y
-`widgets/_concurrent.py` (copia del de toolbox). Si un
-cambio toca uno de ellos, dilo en el informe a la coordinadora.
+`pyproject.toml`, la cabecera de `widgets/__init__.py` (`WIDGET_HELP_PATH`),
+`widgets/_concurrent.py` (copia del de toolbox), `assets/ejemplos_lienzo.py`,
+`tests/comprobar_wheel_ejemplos.py`, la primera parte de `tests/test_ejemplos.py` y
+`manual/fuentes/web/` (copia del de fs). Si un cambio toca uno de ellos, dilo en el
+informe a la coordinadora.
 `../orange-hub/scripts/comparar.sh <ruta>` muestra cuánto difiere.
 
 ## Cierre obligatorio de cada mantenimiento
 
 Skill `orange-release`. En resumen: pruebas en verde → `version` en
 `pyproject.toml` (parche para correcciones, menor para funciones nuevas) →
-sección `## X.Y.Z (AAAA-MM-DD)` en `CHANGELOG.md` → si cambia un widget, su ayuda y
-el README (y las imágenes) → commit en `main` («Descripción (X.Y.Z)») →
+sección `## X.Y.Z (AAAA-MM-DD)` en `CHANGELOG.md` → si cambia un widget, su ayuda, el
+README (y las imágenes), los ejemplos y el manual → commit en `main` («Descripción (X.Y.Z)») →
 `../orange-hub/scripts/publicar.sh .` (push, release `vX.Y.Z`, CI a PyPI e
 instalación en Orange.app y Orange-Gualbe.app). Los cambios que solo afectan al
-repo (README de GitHub, CLAUDE.md, CHANGELOG) no necesitan versión nueva. Las notas
+repo (README de GitHub, CLAUDE.md, CHANGELOG, manual) no necesitan versión nueva. Las notas
 de instalación mencionan `pip install Orange3-Timeseries orange_gualbe_ts`.
 
 ## Pendientes conocidos
