@@ -176,8 +176,8 @@ lienzo, en `test_ejemplos.py` y en el manual: si cambia una, cambian las tres.
 - No edites a mano `docs/` (se borra y se regenera) ni `manual/fuentes/web/`: es el
   generador común, copiado de fs. Los cambios se piden a la sesión de fs y se vuelve a
   copiar la carpeta entera.
-- `docs/` es para GitHub Pages, sin activar hasta que se publique la 0.4.0:
-  https://gualbe.github.io/orange_gualbe_ts/
+- GitHub Pages sirve `docs/` desde `main` en https://gualbe.github.io/orange_gualbe_ts/ y
+  lo actualiza con cada push.
 
 ## Pruebas
 
