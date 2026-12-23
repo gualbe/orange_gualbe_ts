@@ -194,8 +194,11 @@ Neural Network…).
   <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_prediccion.png" alt="Interfaz del widget Predicción vía Regresión" width="440">
 </p>
 
-## Manual y ayuda
+## Ejemplos, manual y ayuda
 
+- **Workflows de ejemplo:** en Orange, menú **Help → Example Workflows**. Son
+  cinco, sus títulos empiezan por «Utilidades de Series Temporales» y van de los
+  primeros retardos a aplicar un modelo a datos nuevos.
 - **Manual de usuario** con ejercicios paso a paso, en
   [PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
   y [Word](https://github.com/gualbe/orange_gualbe_ts/raw/main/manual/Manual_usuario_orange_gualbe_ts.docx).
@@ -240,6 +243,14 @@ python tests/test_widgets.py
 
 ```bash
 python assets/generar_imagenes.py --capturas
+```
+
+**Workflows de ejemplo.** Se describen en `assets/generar_ejemplos.py`, que los
+monta con los widgets reales y los guarda, con sus datos, en
+`orangecontrib/orange_gualbe_ts/tutorials/`:
+
+```bash
+python assets/generar_ejemplos.py
 ```
 
 ## Publicar una versión nueva
@@ -300,7 +311,7 @@ académico, puedes tomar los metadatos de
 (GitHub ofrece «Cite this repository» con el formato APA o BibTeX), por ejemplo:
 
 > Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales
-> para Orange Data Mining* (versión 0.3.2) [Software]. Zenodo.
+> para Orange Data Mining* (versión 0.4.0) [Software]. Zenodo.
 > https://doi.org/10.5281/zenodo.24144734
 
 **Componentes de terceros.** El add-on depende de Orange Data Mining y de

@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="Utilidades de Series Temporales 5: aplicar a datos nuevos" description="Un modelo ajustado con 2024 predice las ventas de 2025, y se ve por qué la tabla nueva debe pasar antes por el Constructor.">
+	<nodes>
+		<node id="0" name="File" qualified_name="Orange.widgets.data.owfile.OWFile" project_name="Orange3" version="" title="2024" position="(90, 130)" />
+		<node id="1" name="Constructor de Variables Temporales" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owtimefeatures.OWTimeFeatures" project_name="orange_gualbe_ts" version="" title="Constructor de Variables Temporales" position="(250, 130)" />
+		<node id="2" name="Linear Regression" qualified_name="Orange.widgets.model.owlinearregression.OWLinearRegression" project_name="Orange3" version="" title="Linear Regression" position="(480, 130)" />
+		<node id="3" name="File" qualified_name="Orange.widgets.data.owfile.OWFile" project_name="Orange3" version="" title="2025" position="(90, 350)" />
+		<node id="4" name="Constructor de Variables Temporales" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owtimefeatures.OWTimeFeatures" project_name="orange_gualbe_ts" version="" title="Constructor (el mismo)" position="(430, 350)" />
+		<node id="5" name="Predictions" qualified_name="Orange.widgets.evaluate.owpredictions.OWPredictions" project_name="Orange3" version="" title="Bien: con el Constructor" position="(660, 350)" />
+		<node id="6" name="Predictions" qualified_name="Orange.widgets.evaluate.owpredictions.OWPredictions" project_name="Orange3" version="" title="Mal: sin el Constructor" position="(660, 520)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="1" source_node_id="1" sink_node_id="2" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="2" source_node_id="1" sink_node_id="4" source_channel="Variable Definitions" sink_channel="Variable Definitions" enabled="true" source_channel_id="definitions" sink_channel_id="definitions" />
+		<link id="3" source_node_id="3" sink_node_id="4" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="4" source_node_id="4" sink_node_id="5" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="5" source_node_id="2" sink_node_id="5" source_channel="Model" sink_channel="Predictors" enabled="true" source_channel_id="model" sink_channel_id="predictors" />
+		<link id="6" source_node_id="2" sink_node_id="6" source_channel="Model" sink_channel="Predictors" enabled="true" source_channel_id="model" sink_channel_id="predictors" />
+		<link id="7" source_node_id="3" sink_node_id="6" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+	</links>
+	<annotations>
+		<text id="0" type="text/plain" rect="(50, 15, 400, 70)" font-family="Helvetica" font-size="14">El modelo se ajusta solo con 2024. Las expresiones miran a días anteriores, nunca al futuro.</text>
+		<text id="1" type="text/plain" rect="(50, 215, 230, 90)" font-family="Helvetica" font-size="14">El segundo Constructor recibe las definiciones del primero: no hay que escribirlas otra vez.</text>
+		<text id="2" type="text/plain" rect="(740, 310, 220, 110)" font-family="Helvetica" font-size="14">Abre Predictions y mira RMSE en la tabla de abajo: el error típico es de unas 20 ventas.</text>
+		<text id="3" type="text/plain" rect="(740, 500, 220, 70)" font-family="Helvetica" font-size="14">Aquí sube a unas 36, sin ningún aviso.</text>
+		<text id="4" type="text/plain" rect="(50, 505, 420, 90)" font-family="Helvetica" font-size="14">Predictions quita la columna Ventas antes de predecir. Si la tabla llega sin media_semana ni mismo_dia ya calculadas, se quedan sin datos.</text>
+	</annotations>
+	<thumbnail />
+	<node_properties>
+		<properties node_id="0" format="pickle">gASVSAEAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjACUjAZwcmVmaXiUjAdiYXNlZGlylIwHcmVscGF0aJSMEmhlbGFkZXJpYV8yMDI0LmNzdpSM
+BXRpdGxllGgKjAVzaGVldJRoCowLZmlsZV9mb3JtYXSUTnViYYwLcmVjZW50X3VybHOUXZSME3Nh
+dmVkV2lkZ2V0R2VvbWV0cnmUTowLc2hlZXRfbmFtZXOUfZSMBnNvdXJjZZRLAIwDdXJslGgKjA1k
+b21haW5fZWRpdG9ylH2UjAtfX3ZlcnNpb25fX5RLAYwQY29udGV4dF9zZXR0aW5nc5RdlHUu
+</properties>
+		<properties node_id="1" format="literal">{'controlAreaVisible': True, 'definitions': [{'name': 'media_semana', 'expression': 'mean(Ventas, -7, -1)', 'meta': False}, {'name': 'mismo_dia', 'expression': 'shift(Ventas, -7)', 'meta': False}, {'name': 'efecto_pub', 'expression': '(2 * shift(Publicidad, -1) + shift(Publicidad, -2)) / 3', 'meta': False}], 'savedWidgetGeometry': None, '__version__': 4}</properties>
+		<properties node_id="2" format="literal">{'alpha_index': 0, 'auto_apply': True, 'autosend': True, 'controlAreaVisible': True, 'fit_intercept': True, 'l2_ratio': 0.5, 'learner_name': '', 'reg_type': 0, 'ridge': False, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="3" format="pickle">gASVSAEAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjACUjAZwcmVmaXiUjAdiYXNlZGlylIwHcmVscGF0aJSMEmhlbGFkZXJpYV8yMDI1LmNzdpSM
+BXRpdGxllGgKjAVzaGVldJRoCowLZmlsZV9mb3JtYXSUTnViYYwLcmVjZW50X3VybHOUXZSME3Nh
+dmVkV2lkZ2V0R2VvbWV0cnmUTowLc2hlZXRfbmFtZXOUfZSMBnNvdXJjZZRLAIwDdXJslGgKjA1k
+b21haW5fZWRpdG9ylH2UjAtfX3ZlcnNpb25fX5RLAYwQY29udGV4dF9zZXR0aW5nc5RdlHUu
+</properties>
+		<properties node_id="4" format="literal">{'controlAreaVisible': True, 'definitions': [], 'savedWidgetGeometry': None, '__version__': 4}</properties>
+		<properties node_id="5" format="literal">{'controlAreaVisible': True, 'savedWidgetGeometry': None, 'selection': [], 'show_scores': True, 'score_table': {'show_score_hints': {'Model_': True, 'Train_': False, 'Test_': False, 'CA': True, 'PrecisionRecallFSupport': True, 'TargetScore': True, 'Precision': True, 'Recall': True, 'F1': True, 'AUC': True, 'LogLoss': False, 'Specificity': False, 'MatthewsCorrCoefficient': True, 'MSE': True, 'RMSE': True, 'MAE': True, 'MAPE': True, 'SMAPE': True, 'R2': True, 'CVRMSE': False, 'ClusteringScore': True, 'Silhouette': True, 'AdjustedMutualInfoScore': True}}, '__version__': 3, 'context_settings': []}</properties>
+		<properties node_id="6" format="literal">{'controlAreaVisible': True, 'savedWidgetGeometry': None, 'selection': [], 'show_scores': True, 'score_table': {'show_score_hints': {'Model_': True, 'Train_': False, 'Test_': False, 'CA': True, 'PrecisionRecallFSupport': True, 'TargetScore': True, 'Precision': True, 'Recall': True, 'F1': True, 'AUC': True, 'LogLoss': False, 'Specificity': False, 'MatthewsCorrCoefficient': True, 'MSE': True, 'RMSE': True, 'MAE': True, 'MAPE': True, 'SMAPE': True, 'R2': True, 'CVRMSE': False, 'ClusteringScore': True, 'Silhouette': True, 'AdjustedMutualInfoScore': True}}, '__version__': 3, 'context_settings': []}</properties>
+	</node_properties>
+	<session_state>
+		<window_groups />
+	</session_state>
+</scheme>

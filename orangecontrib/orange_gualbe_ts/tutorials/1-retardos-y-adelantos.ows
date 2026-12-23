@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="Utilidades de Series Temporales 1: retardos y adelantos" description="Variables Lag/Lead pone en cada fila las ventas de los dos días anteriores y las del siguiente, con diez días que se comprueban a ojo.">
+	<nodes>
+		<node id="0" name="File" qualified_name="Orange.widgets.data.owfile.OWFile" project_name="Orange3" version="" title="File" position="(100, 200)" />
+		<node id="1" name="Form Timeseries" qualified_name="orangecontrib.timeseries.widgets.owtabletotimeseries.OWTableToTimeseries" project_name="Orange3-Timeseries" version="" title="Form Timeseries" position="(270, 200)" />
+		<node id="2" name="Variables Lag/Lead" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owlagvariables.OWLagVariables" project_name="orange_gualbe_ts" version="" title="Variables Lag/Lead" position="(440, 200)" />
+		<node id="3" name="Data Table" qualified_name="Orange.widgets.data.owtable.OWTable" project_name="Orange3" version="" title="Data Table" position="(610, 200)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="1" source_node_id="1" sink_node_id="2" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="2" source_node_id="2" sink_node_id="3" source_channel="Time series" sink_channel="Data" enabled="true" source_channel_id="time_series" sink_channel_id="data" />
+	</links>
+	<annotations>
+		<text id="0" type="text/plain" rect="(60, 60, 280, 90)" font-family="Helvetica" font-size="14">Diez días de ventas de una tienda, con un hueco el 8 de marzo. Los datos son simulados.</text>
+		<text id="1" type="text/plain" rect="(380, 60, 330, 90)" font-family="Helvetica" font-size="14">Empieza aquí: abre Variables Lag/Lead y pulsa Aplicar. Este widget no calcula nada hasta que se lo pides, y por eso muestra un aviso.</text>
+		<text id="2" type="text/plain" rect="(690, 165, 250, 170)" font-family="Helvetica" font-size="14">Después abre Data Table: Ventas_t-1 son las ventas de ayer y Ventas_t+1, las de mañana. Donde no hay dato, sale «?».</text>
+		<text id="3" type="text/plain" rect="(60, 290, 560, 60)" font-family="Helvetica" font-size="14">Ventas_t+1 mira al futuro: sirve como objetivo de un modelo, nunca como atributo.</text>
+	</annotations>
+	<thumbnail />
+	<node_properties>
+		<properties node_id="0" format="pickle">gASVPgEAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjACUjAZwcmVmaXiUjAdiYXNlZGlylIwHcmVscGF0aJSMCG1pbmkuY3N2lIwFdGl0bGWUaAqM
+BXNoZWV0lGgKjAtmaWxlX2Zvcm1hdJROdWJhjAtyZWNlbnRfdXJsc5RdlIwTc2F2ZWRXaWRnZXRH
+ZW9tZXRyeZROjAtzaGVldF9uYW1lc5R9lIwGc291cmNllEsAjAN1cmyUaAqMDWRvbWFpbl9lZGl0
+b3KUfZSMC19fdmVyc2lvbl9flEsBjBBjb250ZXh0X3NldHRpbmdzlF2UdS4=
+</properties>
+		<properties node_id="1" format="literal">{'attribute': 'Fecha', 'autocommit': True, 'controlAreaVisible': True, 'implied_sequence': 0, 'include_extra_part': True, 'savedWidgetGeometry': None, 'start_date': (2000, 1, 1), 'start_time': (0, 0, 0), 'steps': 1, 'unit': 'Seconds', '__version__': 1}</properties>
+		<properties node_id="2" format="literal">{'controlAreaVisible': True, 'direction': 0, 'operations': [{'variables': ['Ventas'], 'window': 2, 'direction': 0}, {'variables': ['Ventas'], 'window': 1, 'direction': 1}], 'savedWidgetGeometry': None, 'window_size': 1, '__version__': 1}</properties>
+		<properties node_id="3" format="literal">{'auto_commit': True, 'color_by_class': True, 'controlAreaVisible': True, 'savedWidgetGeometry': None, 'select_rows': True, 'show_attribute_labels': True, 'show_distributions': False, 'stored_selection': {'rows': [], 'columns': []}, 'stored_sort': [], '__version__': 1}</properties>
+	</node_properties>
+	<session_state>
+		<window_groups />
+	</session_state>
+</scheme>

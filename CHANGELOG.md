@@ -3,6 +3,19 @@
 Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
 [PyPI](https://pypi.org/project/orange-gualbe-ts/).
 
+## 0.4.0 (2026-12-23)
+
+- Nuevo: cinco workflows de ejemplo en **Help → Example Workflows**, con datos
+  simulados que van en el add-on y notas que dicen qué mirar:
+  1. retardos y adelantos de diez días de ventas, con **Variables Lag/Lead**;
+  2. indicadores de una heladería con el **Constructor de Variables
+     Temporales**, y de qué depende cada uno en el **Grafo de Dependencias de
+     Variables**;
+  3. un pronóstico a 14 días con **Predicción vía Regresión**, y cuánto importa
+     el tamaño de la ventana;
+  4. qué modelo acierta más, con y sin variables exógenas y frente a un ARIMA;
+  5. cómo aplicar a datos nuevos un modelo con variables del Constructor.
+
 ## 0.3.2 (2026-12-23)
 
 - La ayuda del **Constructor de Variables Temporales** explica un caso que

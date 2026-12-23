@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="Utilidades de Series Temporales 4: ¿qué modelo acierta más?" description="Model Evaluation compara una regresión con y sin variables exógenas y un ARIMA, prediciendo siempre días posteriores a los de ajuste.">
+	<nodes>
+		<node id="0" name="File" qualified_name="Orange.widgets.data.owfile.OWFile" project_name="Orange3" version="" title="File" position="(90, 310)" />
+		<node id="1" name="Form Timeseries" qualified_name="orangecontrib.timeseries.widgets.owtabletotimeseries.OWTableToTimeseries" project_name="Orange3-Timeseries" version="" title="Form Timeseries" position="(240, 310)" />
+		<node id="2" name="Linear Regression" qualified_name="Orange.widgets.model.owlinearregression.OWLinearRegression" project_name="Orange3" version="" title="Linear Regression" position="(240, 170)" />
+		<node id="3" name="Predicción vía Regresión" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owregressionmodel.OWRegressionModel" project_name="orange_gualbe_ts" version="" title="Solo ventas" position="(450, 100)" />
+		<node id="4" name="Predicción vía Regresión" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owregressionmodel.OWRegressionModel" project_name="orange_gualbe_ts" version="" title="Ventas y exógenas" position="(450, 220)" />
+		<node id="5" name="ARIMA Model" qualified_name="orangecontrib.timeseries.widgets.owarimamodel.OWARIMAModel" project_name="Orange3-Timeseries" version="" title="ARIMA (1, 0, 0)" position="(450, 420)" />
+		<node id="6" name="Model Evaluation" qualified_name="orangecontrib.timeseries.widgets.owmodelevaluation.OWModelEvaluation" project_name="Orange3-Timeseries" version="" title="Model Evaluation" position="(660, 310)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="1" source_node_id="1" sink_node_id="3" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="2" source_node_id="1" sink_node_id="4" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="3" source_node_id="1" sink_node_id="5" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="4" source_node_id="1" sink_node_id="6" source_channel="Time series" sink_channel="Time series" enabled="true" source_channel_id="time_series" sink_channel_id="time_series" />
+		<link id="5" source_node_id="2" sink_node_id="3" source_channel="Learner" sink_channel="Learner" enabled="true" source_channel_id="learner" sink_channel_id="learner" />
+		<link id="6" source_node_id="2" sink_node_id="4" source_channel="Learner" sink_channel="Learner" enabled="true" source_channel_id="learner" sink_channel_id="learner" />
+		<link id="7" source_node_id="3" sink_node_id="6" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="8" source_node_id="4" sink_node_id="6" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+		<link id="9" source_node_id="5" sink_node_id="6" source_channel="Time series model" sink_channel="Time series model" enabled="true" source_channel_id="learner" sink_channel_id="time_series_model" />
+	</links>
+	<annotations>
+		<text id="0" type="text/plain" rect="(50, 20, 330, 90)" font-family="Helvetica" font-size="14">Las exógenas son las demás columnas (temperatura, publicidad y festivos), siempre de días anteriores.</text>
+		<text id="1" type="text/plain" rect="(560, 60, 370, 150)" font-family="Helvetica" font-size="14">Abre Model Evaluation y compara RMSE, el error típico. Con las exógenas baja de unas 28 ventas a unas 15: la publicidad se nota uno y dos días después. Las filas «in-sample» no sirven para comparar: miden los datos con los que se ajustó el modelo.</text>
+		<text id="2" type="text/plain" rect="(560, 400, 370, 110)" font-family="Helvetica" font-size="14">Son 20 pronósticos del día siguiente, cada uno con un modelo ajustado solo con días anteriores. Prueba Forecast steps = 7 y pulsa Apply: la ventaja desaparece.</text>
+		<text id="3" type="text/plain" rect="(50, 490, 480, 70)" font-family="Helvetica" font-size="14">El aviso amarillo de Model Evaluation es normal: AIC y BIC salen «err» porque no se calculan para una regresión.</text>
+	</annotations>
+	<thumbnail />
+	<node_properties>
+		<properties node_id="0" format="pickle">gASVQwEAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjACUjAZwcmVmaXiUjAdiYXNlZGlylIwHcmVscGF0aJSMDWhlbGFkZXJpYS5jc3aUjAV0aXRs
+ZZRoCowFc2hlZXSUaAqMC2ZpbGVfZm9ybWF0lE51YmGMC3JlY2VudF91cmxzlF2UjBNzYXZlZFdp
+ZGdldEdlb21ldHJ5lE6MC3NoZWV0X25hbWVzlH2UjAZzb3VyY2WUSwCMA3VybJRoCowNZG9tYWlu
+X2VkaXRvcpR9lIwLX192ZXJzaW9uX1+USwGMEGNvbnRleHRfc2V0dGluZ3OUXZR1Lg==
+</properties>
+		<properties node_id="1" format="literal">{'attribute': 'Fecha', 'autocommit': True, 'controlAreaVisible': True, 'implied_sequence': 0, 'include_extra_part': True, 'savedWidgetGeometry': None, 'start_date': (2000, 1, 1), 'start_time': (0, 0, 0), 'steps': 1, 'unit': 'Seconds', '__version__': 1}</properties>
+		<properties node_id="2" format="literal">{'alpha_index': 0, 'auto_apply': True, 'autosend': True, 'controlAreaVisible': True, 'fit_intercept': True, 'l2_ratio': 0.5, 'learner_name': '', 'reg_type': 0, 'ridge': False, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="3" format="literal">{'ar_order': 7, 'autocommit': True, 'controlAreaVisible': True, 'exog_ar_order': 0, 'forecast_confint': 95, 'forecast_steps': 14, 'learner_name': 'Solo ventas', 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="4" format="literal">{'ar_order': 7, 'autocommit': True, 'controlAreaVisible': True, 'exog_ar_order': 7, 'forecast_confint': 95, 'forecast_steps': 14, 'learner_name': 'Ventas y exógenas', 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="5" format="literal">{'autocommit': True, 'controlAreaVisible': True, 'd': 0, 'forecast_confint': 95, 'forecast_steps': 3, 'learner_name': 'ARIMA', 'p': 1, 'q': 0, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+		<properties node_id="6" format="literal">{'autocommit': False, 'controlAreaVisible': True, 'forecast_steps': 1, 'n_folds': 20, 'savedWidgetGeometry': None, '__version__': 1}</properties>
+	</node_properties>
+	<session_state>
+		<window_groups />
+	</session_state>
+</scheme>

@@ -1,3 +1,4 @@
-# Los tests del sdist necesitan sus utilidades (comun.py).
+# Los tests del sdist necesitan sus utilidades (comun.py y las de los ejemplos).
 recursive-include tests *.py
+include assets/ejemplos_lienzo.py assets/generar_ejemplos.py
 global-exclude *.py[cod] __pycache__

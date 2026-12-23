@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="Utilidades de Series Temporales 2: indicadores y su grafo" description="El Constructor de Variables Temporales calcula indicadores de una heladería con expresiones, y el grafo enseña de qué depende cada uno.">
+	<nodes>
+		<node id="0" name="File" qualified_name="Orange.widgets.data.owfile.OWFile" project_name="Orange3" version="" title="File" position="(100, 230)" />
+		<node id="1" name="Form Timeseries" qualified_name="orangecontrib.timeseries.widgets.owtabletotimeseries.OWTableToTimeseries" project_name="Orange3-Timeseries" version="" title="Form Timeseries" position="(260, 230)" />
+		<node id="2" name="Constructor de Variables Temporales" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owtimefeatures.OWTimeFeatures" project_name="orange_gualbe_ts" version="" title="Constructor de Variables Temporales" position="(430, 230)" />
+		<node id="3" name="Data Table" qualified_name="Orange.widgets.data.owtable.OWTable" project_name="Orange3" version="" title="Data Table" position="(620, 150)" />
+		<node id="4" name="Grafo de Dependencias de Variables" qualified_name="orangecontrib.orange_gualbe_ts.widgets.owdependencygraph.OWDependencyGraph" project_name="orange_gualbe_ts" version="" title="Grafo de Dependencias de Variables" position="(620, 310)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="1" source_node_id="1" sink_node_id="2" source_channel="Time series" sink_channel="Data" enabled="true" source_channel_id="time_series" sink_channel_id="data" />
+		<link id="2" source_node_id="2" sink_node_id="3" source_channel="Data" sink_channel="Data" enabled="true" source_channel_id="data" sink_channel_id="data" />
+		<link id="3" source_node_id="2" sink_node_id="4" source_channel="Variable Definitions" sink_channel="Variable Definitions" enabled="true" source_channel_id="definitions" sink_channel_id="definitions" />
+	</links>
+	<annotations>
+		<text id="0" type="text/plain" rect="(60, 30, 460, 110)" font-family="Helvetica" font-size="14">Abre el Constructor: hay cuatro variables nuevas, cada una con su expresión. mean(Ventas, -7, -1) es la media de los 7 días anteriores, sin contar hoy. Una variable puede usar otras de la lista.</text>
+		<text id="1" type="text/plain" rect="(710, 100, 240, 110)" font-family="Helvetica" font-size="14">alerta vale 1 si se vende menos del 70 % de la media de los 7 días anteriores y no hubo publicidad en los dos últimos.</text>
+		<text id="2" type="text/plain" rect="(710, 265, 240, 110)" font-family="Helvetica" font-size="14">Abre el grafo: están marcadas las variables de las que depende alerta. Pulsa otra para ver las suyas.</text>
+		<text id="3" type="text/plain" rect="(60, 330, 380, 70)" font-family="Helvetica" font-size="14">Ventas diarias simuladas de 2024 y 2025.</text>
+	</annotations>
+	<thumbnail />
+	<node_properties>
+		<properties node_id="0" format="pickle">gASVQwEAAAAAAAB9lCiMEmNvbnRyb2xBcmVhVmlzaWJsZZSIjAxyZWNlbnRfcGF0aHOUXZSMHm9y
+YW5nZXdpZGdldC51dGlscy5maWxlZGlhbG9nc5SMClJlY2VudFBhdGiUk5QpgZR9lCiMB2Fic3Bh
+dGiUjACUjAZwcmVmaXiUjAdiYXNlZGlylIwHcmVscGF0aJSMDWhlbGFkZXJpYS5jc3aUjAV0aXRs
+ZZRoCowFc2hlZXSUaAqMC2ZpbGVfZm9ybWF0lE51YmGMC3JlY2VudF91cmxzlF2UjBNzYXZlZFdp
+ZGdldEdlb21ldHJ5lE6MC3NoZWV0X25hbWVzlH2UjAZzb3VyY2WUSwCMA3VybJRoCowNZG9tYWlu
+X2VkaXRvcpR9lIwLX192ZXJzaW9uX1+USwGMEGNvbnRleHRfc2V0dGluZ3OUXZR1Lg==
+</properties>
+		<properties node_id="1" format="literal">{'attribute': 'Fecha', 'autocommit': True, 'controlAreaVisible': True, 'implied_sequence': 0, 'include_extra_part': True, 'savedWidgetGeometry': None, 'start_date': (2000, 1, 1), 'start_time': (0, 0, 0), 'steps': 1, 'unit': 'Seconds', '__version__': 1}</properties>
+		<properties node_id="2" format="literal">{'controlAreaVisible': True, 'definitions': [{'name': 'media_semana', 'expression': 'mean(Ventas, -7, -1)', 'meta': False}, {'name': 'ritmo', 'expression': 'Ventas / media_semana', 'meta': False}, {'name': 'efecto_pub', 'expression': '(2 * shift(Publicidad, -1) + shift(Publicidad, -2)) / 3', 'meta': False}, {'name': 'alerta', 'expression': '1 if ritmo &lt; 0.7 and efecto_pub == 0 else 0', 'meta': False}], 'savedWidgetGeometry': None, '__version__': 4}</properties>
+		<properties node_id="3" format="literal">{'auto_commit': True, 'color_by_class': True, 'controlAreaVisible': True, 'savedWidgetGeometry': None, 'select_rows': True, 'show_attribute_labels': True, 'show_distributions': False, 'stored_selection': {'rows': [], 'columns': []}, 'stored_sort': [], '__version__': 1}</properties>
+		<properties node_id="4" format="literal">{'controlAreaVisible': True, 'group_lags': True, 'savedWidgetGeometry': None, 'selected_name': 'alerta', 'show_labels': True, '__version__': 1}</properties>
+	</node_properties>
+	<session_state>
+		<window_groups />
+	</session_state>
+</scheme>
