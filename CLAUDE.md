@@ -172,7 +172,9 @@ lienzo, en `test_ejemplos.py` y en el manual: si cambia una, cambian las tres.
 - Para rehacerlo, los pasos están en la cabecera de `manual/fuentes/crear.sh`; con `web`
   como segundo argumento solo rehace `docs/`. Después, `comprobar.py` en las dos apps:
   abre cada flujo desde el zip que se descarga y compara sus cifras. `probar.sh` no
-  comprueba el manual.
+  comprueba el manual. Las capturas y los `ejN.json` no se guardan: se rehacen en minuto y
+  medio. `ejercicios.py` reescribe además los `.ows` de `manual/ejercicios/`; descártalos
+  si solo cambia la posición de las ventanas.
 - No edites a mano `docs/` (se borra y se regenera) ni `manual/fuentes/web/`: es el
   generador común, copiado de fs. Los cambios se piden a la sesión de fs y se vuelve a
   copiar la carpeta entera.
