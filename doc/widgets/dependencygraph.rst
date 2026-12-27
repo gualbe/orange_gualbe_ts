@@ -65,7 +65,7 @@ Uso
   completo.
 - **"Agrupar los retardos de cada variable"** reúne en un solo nodo los retardos
   de una misma variable que ninguna otra usa, a partir de cuatro. Doble clic en
-  el grupo lo despliega.
+  el grupo lo despliega. Así se leen también los grafos con cientos de variables.
 - **"Mostrar los retardos en las flechas"** quita o pone las etiquetas.
 
 Los botones de la barra de estado guardan el grafo completo como imagen y lo

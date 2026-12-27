@@ -3,6 +3,19 @@
 Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
 [PyPI](https://pypi.org/project/orange-gualbe-ts/).
 
+## 0.5.0 (2026-12-27)
+
+- Nuevo: el manual de usuario se abre desde Orange, en **Help → Add-on User
+  Manuals → Utilidades de Series Temporales**. En ese submenú aparecen los
+  manuales de todos los add-ons `orange_gualbe` instalados que ya incluyan esta
+  novedad.
+- La página del add-on en GitHub y en PyPI está ahora en inglés y en español. El
+  detalle de cada widget está en su ayuda (F1) y en el manual.
+- Ayuda de **Variables Lag/Lead**: dice que se pueden desplazar variables de
+  cualquier tipo.
+- El manual se publica en PDF y en la web; ya no en Word.
+- Los cuatro widgets no cambian: no hay que repetir nada.
+
 ## 0.4.0 (2026-12-23)
 
 - Nuevo: cinco workflows de ejemplo en **Help → Example Workflows**, con datos
@@ -31,8 +44,7 @@ Cada versión se publica a la vez en GitHub (release `vX.Y.Z`) y en
   conecten la tabla nueva directamente a Predictions. El cálculo no cambia.
 - Nuevo **manual de usuario** en
   [PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
-  y [Word](https://github.com/gualbe/orange_gualbe_ts/raw/main/manual/Manual_usuario_orange_gualbe_ts.docx),
-  con ejercicios paso a paso, sus datos y los flujos resueltos.
+  y Word, con ejercicios paso a paso, sus datos y los flujos resueltos.
 
 ## 0.3.1 (2026-12-15)
 

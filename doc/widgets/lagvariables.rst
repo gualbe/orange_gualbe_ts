@@ -140,4 +140,5 @@ Notas importantes
   ejemplo, al conectar otros datos), el widget avisa con su nombre y esas
   operaciones no generan nada.
 - Las variables a desplazar deben ser atributos o la variable objetivo
-  de la tabla (no metadatos).
+  de la tabla (no metadatos), de cualquier tipo: numéricas, categóricas o
+  temporales.

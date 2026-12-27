@@ -1,287 +1,185 @@
+# orange_gualbe_ts
+
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/banner.svg" alt="orange_gualbe_ts: utilidades de series temporales para Orange Data Mining" width="860">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/banner.svg" alt="orange_gualbe_ts" width="860">
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/orange-gualbe-ts/"><img src="https://img.shields.io/pypi/v/orange-gualbe-ts?label=PyPI&color=3EA6A6" alt="Versión en PyPI"></a>
-  <a href="https://github.com/gualbe/orange_gualbe_ts/actions/workflows/publish.yml"><img src="https://github.com/gualbe/orange_gualbe_ts/actions/workflows/publish.yml/badge.svg" alt="Estado de la publicación en PyPI"></a>
-  <a href="https://github.com/gualbe/orange_gualbe_ts/blob/main/LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0--or--later-blue" alt="Licencia GPL-3.0-or-later"></a>
-  <a href="https://orangedatamining.com/"><img src="https://img.shields.io/badge/Orange3-add--on-F7941D" alt="Add-on de Orange3"></a>
+  <a href="https://pypi.org/project/orange-gualbe-ts/"><img src="https://img.shields.io/pypi/v/orange-gualbe-ts?label=PyPI&color=blue" alt="PyPI"></a>
+  <a href="https://github.com/gualbe/orange_gualbe_ts/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://orangedatamining.com/"><img src="https://img.shields.io/badge/Orange3-add--on-F7941D" alt="Orange3 add-on"></a>
   <a href="https://doi.org/10.5281/zenodo.24144734"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24144734.svg" alt="DOI"></a>
 </p>
 
-Add-on para [Orange Data Mining](https://orangedatamining.com/) que añade
-la categoría **Utilidades de Series Temporales** al lienzo, con widgets
-para preparar series temporales, crear variables a partir de ellas y
-pronosticarlas con cualquier modelo de regresión de Orange. Trabaja sobre las series temporales del
-add-on [Orange3-Timeseries](https://orange3-timeseries.readthedocs.io/),
-del que depende.
+**[English](#english)** · **[Español](#español)**
 
-| Widget | Para qué sirve |
-| --- | --- |
-| **Variables Lag/Lead** | Añade a la tabla copias desplazadas de las variables elegidas: valores de *t-1 … t-T* (pasado) y *t+1 … t+T* (futuro). |
-| **Constructor de Variables Temporales** | Crea variables con expresiones que usan otras filas: `mean(Ventas, -6, 0)`, `Ventas / shift(Ventas, -7) - 1`… |
-| **Grafo de Dependencias de Variables** | Dibuja de qué variables depende cada variable creada, y en qué instantes. |
-| **Predicción vía Regresión** | Pronostica la serie con kNN, Árbol, Regresión Lineal, Bosque Aleatorio… usando sus propios lags. Se compara con ARIMA y VAR en *Model Evaluation*. |
+## English
 
-## Instalación
+Add-on for [Orange Data Mining](https://orangedatamining.com/) to prepare time series, create variables from them and
+forecast them with any regression model in Orange. It adds the **Utilidades de Series Temporales** (time series
+utilities) category, with four widgets that work on the time series of the
+[Orange3-Timeseries](https://orange3-timeseries.readthedocs.io/) add-on.
 
-Desde Orange: menú **Options → Add-ons…**, botón **Add more…**, escribe
-`orange_gualbe_ts` y reinicia Orange.
+The interface and the help of the widgets are in Spanish only, so their names are given here as they appear in Orange.
 
-O con `pip`, en el mismo entorno de Python que Orange (instala también
-Orange3-Timeseries):
+### Widgets
+
+| Widget | What it does |
+|---|---|
+| **Variables Lag/Lead** (lag/lead variables) | Adds shifted copies of the variables you choose: their values at *t-1 … t-T* (past) and *t+1 … t+T* (future). |
+| **Constructor de Variables Temporales** (time features constructor) | Creates variables with expressions that use other rows: `mean(Sales, -6, 0)`, `Sales / shift(Sales, -7) - 1`… |
+| **Grafo de Dependencias de Variables** (variable dependency graph) | Draws which variables each created variable depends on, and at which instants. |
+| **Predicción vía Regresión** (forecasting via regression) | Forecasts the series with kNN, Tree, Linear Regression, Random Forest… from its own lags. It can be compared with ARIMA and VAR in *Model Evaluation*. |
+
+### Installation
+
+In Orange: **Options → Add-ons… → Add more…**, type `orange_gualbe_ts`, and restart Orange. Or with `pip`, in the same
+Python environment as Orange:
 
 ```bash
 pip install orange_gualbe_ts
 ```
 
-## Flujo de trabajo típico
+It needs Orange 3.32 or later and the **Orange3-Timeseries** add-on, 0.5.0 or later, which is installed with it.
+[Orange3-Network](https://github.com/biolab/orange3-network) is optional: with it, the dependency graph also has a
+*Network* output. Tested on macOS with Orange 3.40 and 3.41 and Orange3-Timeseries 0.6.3; not yet on Windows or Linux.
+
+### Example workflows
+
+In Orange, **Help → Example Workflows**: five workflows ready to open, whose titles start with “Utilidades de Series
+Temporales”. Their notes are in Spanish, and they come with their own simulated data:
+
+1. Lags and leads of ten days of sales.
+2. Indicators for an ice cream shop, and what each one depends on.
+3. A 14-day forecast, and how much the size of the window matters.
+4. Which model is more accurate, with and without exogenous variables, against ARIMA.
+5. How to apply a model to new data.
+
+### User manual
+
+In Orange, **Help → Add-on User Manuals → Utilidades de Series Temporales**. It is a practical guide in Spanish, with
+nine solved exercises, their data and ready-to-copy expressions. The help of each widget (F1) is also in Spanish.
+
+- [Manual on the web (Spanish)](https://gualbe.github.io/orange_gualbe_ts/), with a search box and the workflows to download
+- [Manual in PDF (Spanish)](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
+
+### Typical workflow
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/flujo.svg" alt="Flujo en el lienzo de Orange: File, Form Timeseries, Constructor de Variables Temporales con su Grafo de Dependencias, Variables Lag/Lead, Predicción vía Regresión con un learner kNN, ARIMA y Model Evaluation">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/flujo.svg" alt="Workflow on the Orange canvas: File, Form Timeseries, Constructor de Variables Temporales with its dependency graph, Variables Lag/Lead, Predicción vía Regresión with a kNN learner, ARIMA and Model Evaluation" width="860">
 </p>
 
-1. **Form Timeseries** convierte la tabla en serie temporal. *Variables
-   Lag/Lead* y *Predicción vía Regresión* solo aceptan series temporales;
-   el *Constructor* acepta cualquier tabla.
-2. **Constructor de Variables Temporales** añade variables calculadas con
-   expresiones. Su salida *Variable Definitions* se conecta al **Grafo de
-   Dependencias de Variables** para ver de dónde sale cada una.
-3. **Variables Lag/Lead** añade variables desplazadas en el tiempo, por
-   ejemplo para usarlas después como atributos de cualquier modelo.
-4. **Predicción vía Regresión** recibe la serie y un modelo del panel
-   *Model* por su entrada *Learner*. Su salida *Time series model* se
-   conecta a **Model Evaluation**, junto con ARIMA o VAR, para comparar
-   errores. *Model Evaluation* también necesita la serie, desde Form
-   Timeseries (enlace superior del esquema).
+1. **Form Timeseries** turns the table into a time series. *Variables Lag/Lead* and *Predicción vía Regresión* only
+   accept time series; the *Constructor* accepts any table.
+2. **Constructor de Variables Temporales** adds variables calculated with expressions. Connect its *Variable
+   Definitions* output to the **Grafo de Dependencias de Variables** to see where each one comes from.
+3. **Variables Lag/Lead** adds variables shifted in time, for example to use them later as attributes of any model.
+4. **Predicción vía Regresión** takes the series and, in its *Learner* input, a model from the *Model* panel. Connect
+   its *Time series model* output to **Model Evaluation**, together with ARIMA or VAR, to compare errors. *Model
+   Evaluation* also needs the series, from Form Timeseries (the upper link in the diagram).
 
-## Variables Lag/Lead
+### Development
 
-Cada operación indica **variables**, **tamaño de ventana T** y
-**dirección** (pasado o futuro). Las operaciones se acumulan en una lista
-y se ejecutan juntas al pulsar **Aplicar**.
+How to build, test and publish it: [`DESARROLLO.md`](https://github.com/gualbe/orange_gualbe_ts/blob/main/DESARROLLO.md) (in Spanish). What changed in each version:
+[`CHANGELOG.md`](https://github.com/gualbe/orange_gualbe_ts/blob/main/CHANGELOG.md) (in Spanish).
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/lag_lead.svg" alt="Ejemplo: Ventas con LAG T=3 y LEAD T=3 genera Ventas_t-3 a Ventas_t+3, con valores ausentes donde no hay dato">
-</p>
+### License and authorship
 
-- Una ventana **T** genera **T variables**: `Ventas_t-1 … Ventas_t-3` en
-  pasado, `Ventas_t+1 … Ventas_t+3` en futuro (como `LAG()`/`LEAD()` en
-  SQL o `shift()` en pandas).
-- Se **conservan todas las variables originales**. El orden de columnas
-  es fijo: primero las variables no elegidas y luego, por cada variable
-  elegida, su bloque del pasado más lejano al futuro más lejano, con la
-  original en el centro.
-- Donde no hay dato (primeras filas de un LAG, últimas de un LEAD) queda
-  un valor ausente de Orange (`?`).
-- Los desplazamientos siguen el orden del tiempo, aunque las filas lleguen
-  desordenadas (tras *Data Sampler*, por ejemplo); con instantes
-  repetidos, avisa.
-- La variable objetivo pasa a ser un atributo: la salida no tiene objetivo.
-- Si dos operaciones piden la misma variable y dirección, no se duplican
-  columnas: se usa el T mayor.
-- Admite atributos y variable objetivo de cualquier tipo (continuas,
-  discretas o temporales), pero no metadatos. La variable temporal no se
-  desplaza.
+**Author:** Gualberto Asencio Cortés · Copyright © 2026.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_lag_lead.png" alt="Interfaz del widget Variables Lag/Lead" width="400">
-</p>
+Free software under the [GPL-3.0-or-later](https://github.com/gualbe/orange_gualbe_ts/blob/main/LICENSE), with the additional terms in [`NOTICE`](https://github.com/gualbe/orange_gualbe_ts/blob/main/NOTICE): keep the
+attribution to the author, mark modified versions as such, and publish them under another name.
 
-## Constructor de Variables Temporales
+It depends on Orange Data Mining and Orange3-Timeseries (both GPL-3.0 or later, Bioinformatics Laboratory, University
+of Ljubljana) and on NumPy and SciPy (BSD-3-Clause), which are installed separately. *Constructor de Variables
+Temporales* and *Grafo de Dependencias de Variables* are a rewrite of two widgets of the
+[TimeFeatures](https://github.com/gualbe/TimeFeatures-Orange) add-on, by Alejandro Rivas García and Francesc Rodríguez
+Díaz (GPL-3.0 or later). One method of *Predicción vía Regresión* is a modified version of the one in
+Orange3-Timeseries. The Orange and Orange3-Timeseries icons in the diagrams belong to their authors and are
+distributed under GPL-3.0 or later as part of those projects. `NOTICE` has the details.
 
-Cada variable nueva es un **nombre** y una **expresión**. Además de los
-valores de la fila, puede usar los de otras filas. Los desplazamientos
-**negativos son pasado** y los **positivos, futuro**.
+### Citing
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/ventanas.svg" alt="Ejemplos: shift(Ventas, -1) toma la fila anterior; mean(Ventas, -2, 0), la media de las tres últimas; sum(Ventas, 1, 3) suma las tres siguientes sin contar el dato que falta">
-</p>
+With its general Zenodo DOI, which always leads to the latest version:
 
-| Función temporal | Resultado en la fila *t* |
-| --- | --- |
-| `shift(x, k)` | Valor de la fila *t+k*. |
-| `sum`, `mean`, `min`, `max`, `sd`, `count` `(x, inf, sup)` | Suma, media, mínimo, máximo, desviación típica poblacional y número de valores en la ventana [*t+inf*, *t+sup*], con los dos extremos. |
-| `shiftBatch(x, n)` | Genera *n* variables: de `shift(x, -1)` a `shift(x, -n)`. |
+> Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales para Orange Data Mining* [Software].
+> Zenodo. https://doi.org/10.5281/zenodo.24144734
 
-- **Expresiones:** `+ - * / // % **`, comparaciones, `and`, `or`, `not`,
-  `a if condición else b` y funciones como `abs`, `int`, `round`, `sqrt`,
-  `log` o `exp`. No ejecutan código: solo se admiten estos elementos.
-- **Encadenadas:** una variable puede usar otras de la lista, en cualquier
-  orden, y una ventana puede contener otra.
-- **Nombres:** los caracteres especiales se escriben `_` (`PM2.5` es
-  `PM2_5`), o el nombre exacto entre acentos graves.
-- **Datos que faltan:** no cuentan en las ventanas. Al principio y al final
-  de la tabla se calcula con las filas que haya.
-- **En otras tablas:** las variables se recalculan solas al aplicar un modelo
-  a una tabla nueva, que debe llegar entera y en orden. Excepción importante: si
-  alguna usa la variable objetivo (como `shift(Ventas, -7)` al predecir `Ventas`),
-  pasa antes la tabla por un Constructor con las mismas definiciones, porque
-  **Predictions** quita el objetivo y las predicciones saldrían mal sin avisar.
-  La ayuda detalla los demás casos.
-- **Errores:** cada uno se ve junto a su variable, con el motivo, y las
-  demás se calculan.
-- **Definiciones en una tabla:** la entrada y la salida *Variable
-  Definitions* (columnas `Variable` y `Expression`) permiten guardarlas en
-  un fichero y reutilizarlas.
+The metadata are in [`CITATION.cff`](https://github.com/gualbe/orange_gualbe_ts/blob/main/CITATION.cff); GitHub gives them in APA or BibTeX format with “Cite this
+repository”. Each release also has its own DOI on Zenodo.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_constructor.png" alt="Interfaz del widget Constructor de Variables Temporales, con una definición errónea señalada en rojo" width="560">
-</p>
+## Español
 
-## Grafo de Dependencias de Variables
+Add-on para [Orange Data Mining](https://orangedatamining.com/) con el que preparar series temporales, crear variables
+a partir de ellas y pronosticarlas con cualquier modelo de regresión de Orange. Añade la categoría **Utilidades de
+Series Temporales**, con cuatro widgets que trabajan sobre las series temporales del add-on
+[Orange3-Timeseries](https://orange3-timeseries.readthedocs.io/).
 
-Recibe la tabla *Variable Definitions* del Constructor y dibuja cada
-variable con una flecha desde las que usa. La etiqueta dice en qué filas:
-`t-1`, `t-1, t-5` o `mean [t-24, t]`.
+La interfaz y la ayuda de los widgets están en español.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_grafo.png" alt="Grafo con una variable elegida: en azul, aquellas de las que depende; en naranja, las que la usan" width="820">
-</p>
+### Widgets
 
-- Al pinchar una variable se resalta de qué depende (azul) y a qué alimenta
-  (naranja), también a través de otras.
-- Los retardos de una misma variable se agrupan en un nodo, que se despliega
-  con doble clic. Así, cientos de variables siguen siendo legibles.
-- Se guarda como imagen y se añade al informe, como otros gráficos de Orange.
-- Con [Orange3-Network](https://github.com/biolab/orange3-network)
-  instalado hay además una salida *Network*. No es necesario para el resto.
+| Widget | Qué hace |
+|---|---|
+| **Variables Lag/Lead** | Añade a la tabla copias desplazadas de las variables elegidas: sus valores en *t-1 … t-T* (pasado) y *t+1 … t+T* (futuro). |
+| **Constructor de Variables Temporales** | Crea variables con expresiones que usan otras filas: `mean(Ventas, -6, 0)`, `Ventas / shift(Ventas, -7) - 1`… |
+| **Grafo de Dependencias de Variables** | Dibuja de qué variables depende cada variable creada, y en qué instantes. |
+| **Predicción vía Regresión** | Pronostica la serie con kNN, Árbol, Regresión Lineal, Bosque Aleatorio… a partir de sus propios retardos. Se compara con ARIMA y VAR en *Model Evaluation*. |
 
-## Predicción vía Regresión
+### Instalación
 
-Funciona como los widgets **ARIMA Model** y **VAR Model** (mismas
-salidas y controles de horizonte y confianza), pero el algoritmo lo
-pones tú: cualquier modelo de regresión del panel *Model* de Orange, con
-su configuración.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/prediccion.svg" alt="Entrenamiento con una ventana de T lags que forma una tabla interna, y pronóstico recursivo donde cada predicción pasa a ser el lag del paso siguiente">
-</p>
-
-**Entradas:** *Time series* (serie con variable objetivo continua) y
-*Learner* (salida de kNN, Tree, Linear Regression, Random Forest, SVM,
-Neural Network…).
-
-**Salidas:** *Time series model* (para *Model Evaluation*), *Forecast*
-(predicción con intervalo de confianza), *Fitted values* y *Residuals*.
-
-**Parámetros:**
-
-| Parámetro | Qué controla |
-| --- | --- |
-| Orden autorregresivo (T) | Cuántos valores anteriores de la serie se usan como atributos. |
-| Orden autorregresivo en variables exógenas (Tx) | Opcional (0 = desactivado). Añade los Tx valores anteriores de las demás variables de la tabla. |
-| Forecast steps ahead | Cuántos pasos futuros se pronostican. |
-| Confidence intervals | Nivel de confianza del intervalo. |
-
-**A tener en cuenta:**
-
-- El pronóstico de varios pasos es **recursivo**: cada predicción se
-  reutiliza como dato para el paso siguiente, igual que en ARIMA y VAR.
-- El futuro de las variables exógenas no se conoce. A partir del segundo
-  paso se mantiene su último valor observado.
-- El intervalo de confianza es **aproximado** (desviación de los residuos,
-  creciente con √h): un modelo de regresión genérico no tiene una fórmula
-  exacta como ARIMA o VAR. Por eso *Model Evaluation* muestra AIC y BIC
-  como error para este modelo; el resto de métricas se calculan con
-  normalidad.
-- Los huecos de la serie se rellenan solo con el valor anterior, nunca con
-  el siguiente: ningún valor ajustado usa el propio instante ni los
-  posteriores.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/captura_prediccion.png" alt="Interfaz del widget Predicción vía Regresión" width="440">
-</p>
-
-## Ejemplos, manual y ayuda
-
-- **Workflows de ejemplo:** en Orange, menú **Help → Example Workflows**. Son
-  cinco, sus títulos empiezan por «Utilidades de Series Temporales» y van de los
-  primeros retardos a aplicar un modelo a datos nuevos.
-- **Manual de usuario** con ejercicios paso a paso:
-  [en la web](https://gualbe.github.io/orange_gualbe_ts/), con buscador, en
-  [PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
-  y [Word](https://github.com/gualbe/orange_gualbe_ts/raw/main/manual/Manual_usuario_orange_gualbe_ts.docx).
-  Los datos y los flujos resueltos están en
-  [`manual/ejercicios`](https://github.com/gualbe/orange_gualbe_ts/tree/main/manual/ejercicios).
-- **Ayuda de cada widget:** selecciónalo en el lienzo y pulsa **F1**, o el
-  icono **?** de su barra de estado.
-
-## Desarrollo
+En Orange: **Options → Add-ons… → Add more…**, escribe `orange_gualbe_ts` y reinicia Orange. O con `pip`, en el mismo
+entorno de Python que Orange:
 
 ```bash
-git clone https://github.com/gualbe/orange_gualbe_ts.git
-cd orange_gualbe_ts
-python -m venv .venv && source .venv/bin/activate
-pip install Orange3 PyQt5 Orange3-Timeseries sphinx
-pip install -e .
-python -m Orange.canvas
+pip install orange_gualbe_ts
 ```
 
-**Ayuda (F1).** Se genera con [Sphinx](https://www.sphinx-doc.org/) desde
-`doc/`, dentro del propio paquete, para que funcione también instalada
-desde PyPI:
+Necesita Orange 3.32 o posterior y el add-on **Orange3-Timeseries**, 0.5.0 o posterior, que se instala con él.
+[Orange3-Network](https://github.com/biolab/orange3-network) es opcional: con él, el grafo de dependencias tiene además
+una salida *Network*. Probado en macOS con Orange 3.40 y 3.41 y Orange3-Timeseries 0.6.3; en Windows y Linux, todavía no.
 
-```bash
-python -m sphinx -b html doc orangecontrib/orange_gualbe_ts/_help/html
-```
+### Workflows de ejemplo
 
-Cada widget tiene su página `doc/widgets/<nombre>.rst`, que empieza con
-una etiqueta igual al nombre del widget en minúsculas (por ejemplo,
-`.. _variables lag/lead:`). Así la encuentra Orange. La carpeta `_help/`
-es generada y no se versiona.
+En Orange, **Help → Example Workflows**: cinco flujos listos para abrir, cuyo título empieza por «Utilidades de Series
+Temporales». Llevan sus propios datos, simulados:
 
-**Tests.** Son scripts que se ejecutan con el Python de Orange y salen con
-un código distinto de 0 si algo falla:
+1. Retardos y adelantos de diez días de ventas.
+2. Indicadores de una heladería, y de qué depende cada uno.
+3. Un pronóstico a 14 días, y cuánto importa el tamaño de la ventana.
+4. Qué modelo acierta más, con y sin variables exógenas y frente a un ARIMA.
+5. Cómo aplicar un modelo a datos nuevos.
 
-```bash
-python tests/test_timefeatures.py
-python tests/test_widgets.py
-```
+### Manual de usuario
 
-**Imágenes de este README.** Están en `assets/` y se regeneran con:
+En Orange, **Help → Add-on User Manuals → Utilidades de Series Temporales**. Es una guía práctica con nueve ejercicios
+resueltos, sus datos y expresiones listas para copiar. La ayuda de cada widget se abre con F1.
 
-```bash
-python assets/generar_imagenes.py --capturas
-```
+- [Manual en la web](https://gualbe.github.io/orange_gualbe_ts/), con buscador y los flujos para descargar
+- [Manual en PDF](https://github.com/gualbe/orange_gualbe_ts/blob/main/manual/Manual_usuario_orange_gualbe_ts.pdf)
 
-**Workflows de ejemplo.** Se describen en `assets/generar_ejemplos.py`, que los
-monta con los widgets reales y los guarda, con sus datos, en
-`orangecontrib/orange_gualbe_ts/tutorials/`:
+### Flujo de trabajo típico
 
-```bash
-python assets/generar_ejemplos.py
-```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gualbe/orange_gualbe_ts/main/assets/flujo.svg" alt="Flujo en el lienzo de Orange: File, Form Timeseries, Constructor de Variables Temporales con su Grafo de Dependencias, Variables Lag/Lead, Predicción vía Regresión con un learner kNN, ARIMA y Model Evaluation" width="860">
+</p>
 
-**Manual.** El Word, el PDF y la web salen del mismo texto,
-`manual/fuentes/contenido.py`. Se rehacen con `manual/fuentes/crear.sh`, cuya
-cabecera explica los pasos (en macOS, con Orange y LibreOffice). La web se
-genera en `docs/`, que publica GitHub Pages: no la edites a mano ni la confundas
-con `doc/`, la ayuda de Orange.
+1. **Form Timeseries** convierte la tabla en serie temporal. *Variables Lag/Lead* y *Predicción vía Regresión* solo
+   aceptan series temporales; el *Constructor* acepta cualquier tabla.
+2. **Constructor de Variables Temporales** añade variables calculadas con expresiones. Conecta su salida *Variable
+   Definitions* al **Grafo de Dependencias de Variables** para ver de dónde sale cada una.
+3. **Variables Lag/Lead** añade variables desplazadas en el tiempo, por ejemplo para usarlas después como atributos de
+   cualquier modelo.
+4. **Predicción vía Regresión** recibe la serie y, por su entrada *Learner*, un modelo del panel *Model*. Conecta su
+   salida *Time series model* a **Model Evaluation**, junto con ARIMA o VAR, para comparar errores. *Model Evaluation*
+   también necesita la serie, desde Form Timeseries (enlace superior del esquema).
 
-## Publicar una versión nueva
+### Desarrollo
 
-La publicación en PyPI es automática mediante
-[Trusted Publishing](https://docs.pypi.org/trusted-publishers/). Al
-publicar una release en GitHub, el workflow
-`.github/workflows/publish.yml` genera la ayuda, construye el paquete,
-lo sube a PyPI sin tokens y adjunta los ficheros a la release. Así
-GitHub y PyPI no pueden quedar desincronizados.
+Cómo se construye, se prueba y se publica: [`DESARROLLO.md`](https://github.com/gualbe/orange_gualbe_ts/blob/main/DESARROLLO.md). Qué cambió en cada versión:
+[`CHANGELOG.md`](https://github.com/gualbe/orange_gualbe_ts/blob/main/CHANGELOG.md).
 
-1. Sube `version` en `pyproject.toml` y haz commit y push a `main`.
-2. Crea la release con una etiqueta `v` + la misma versión:
-
-   ```bash
-   gh release create v0.2.3 --title "v0.2.3" --notes "Cambios de esta versión"
-   ```
-
-El workflow rechaza la publicación si la etiqueta no coincide con la
-versión de `pyproject.toml`. Para validar la construcción sin publicar,
-lánzalo a mano desde la pestaña *Actions* o con
-`gh workflow run publish.yml`.
-
-## Licencia y autoría
+### Licencia y autoría
 
 **Autor:** Gualberto Asencio Cortés · Copyright © 2026.
 
@@ -310,17 +208,6 @@ debes publicarla con otro nombre de paquete y de proyecto (que no contenga esos
 nombres), indicar que es una versión modificada de `orange_gualbe_ts` y no
 presentarla como oficial ni como obra del autor.
 
-**Cómo citar.** Cita el add-on con su DOI general de Zenodo,
-[10.5281/zenodo.24144734](https://doi.org/10.5281/zenodo.24144734), que remite siempre a la última versión (cada
-release tiene además su propio DOI en Zenodo). Si usas el add-on en un trabajo
-académico, puedes tomar los metadatos de
-[`CITATION.cff`](https://github.com/gualbe/orange_gualbe_ts/blob/main/CITATION.cff)
-(GitHub ofrece «Cite this repository» con el formato APA o BibTeX), por ejemplo:
-
-> Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales
-> para Orange Data Mining* (versión 0.4.0) [Software]. Zenodo.
-> https://doi.org/10.5281/zenodo.24144734
-
 **Componentes de terceros.** El add-on depende de Orange Data Mining y de
 Orange3-Timeseries (ambos GPL-3.0 o posterior, Bioinformatics Laboratory,
 Universidad de Liubliana) y de NumPy y SciPy (BSD-3-Clause), que se instalan
@@ -336,3 +223,13 @@ opcional. No se ha copiado más código de otros proyectos. Los
 iconos de Orange y Orange3-Timeseries que aparecen en los esquemas de este README
 pertenecen a sus autores y se distribuyen bajo GPL-3.0 o posterior como parte de
 esos proyectos.
+
+### Cómo citar
+
+Con su DOI general de Zenodo, que remite siempre a la última versión:
+
+> Asencio Cortés, G. (2026). *orange_gualbe_ts: utilidades de series temporales para Orange Data Mining* [Software].
+> Zenodo. https://doi.org/10.5281/zenodo.24144734
+
+Los metadatos están en [`CITATION.cff`](https://github.com/gualbe/orange_gualbe_ts/blob/main/CITATION.cff); GitHub los da en formato APA o BibTeX con «Cite this
+repository». Cada release tiene además su propio DOI en Zenodo.

@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Gualberto Asencio Cortés
 # Part of orange_gualbe_ts. See the LICENSE and NOTICE files for details.
 
-"""Genera las imágenes del README (assets/*.svg y, con --capturas, assets/*.png).
+"""Genera los esquemas del README y del manual (assets/*.svg) y, con --capturas, las capturas
+de los widgets (assets/*.png). La cabecera del README, banner.svg, la dibuja cabecera.py.
 
 Uso (desde la raíz del repo, con Orange3, PyQt5 y Orange3-Timeseries
 instalados):
@@ -90,31 +91,6 @@ def arrow(x1, y1, x2, y2, color=MUTED, width=2, dash=""):
     d = f' stroke-dasharray="{dash}"' if dash else ""
     return (f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" '
             f'stroke-width="{width}"{d} marker-end="url(#ah)"/>')
-
-
-# ---------------------------------------------------------------- banner
-def banner():
-    w, h = 860, 280
-    b = []
-    b.append(f'<circle cx="140" cy="140" r="78" fill="#A9DCDC" stroke="{TEAL}" stroke-width="3"/>')
-    b.append(icon(os.path.join(OUR_ICONS, "category.svg"), 140, 140, 104))
-    b.append(text(260, 78, "orange_gualbe_ts", 46, TEXT, 700, "start"))
-    b.append(text(262, 124, "Utilidades de series temporales para Orange Data Mining",
-                  21, MUTED, 400, "start"))
-    rows = [[("owlagvariables.svg", "Variables Lag/Lead", 200),
-             ("owtimefeatures.svg", "Constructor de Variables Temporales", 326)],
-            [("owdependencygraph.svg", "Grafo de Dependencias de Variables", 320),
-             ("owregressionmodel.svg", "Predicción vía Regresión", 242)]]
-    for row, chips in enumerate(rows):
-        x, y = 260, 176 + row * 50
-        for fname, label, cw in chips:
-            b.append(rect(x, y - 20, cw, 40, "#EAF6F6", TEAL, rx=20, sw=1.5))
-            b.append(f'<circle cx="{x + 20}" cy="{y}" r="15" fill="#A9DCDC"/>')
-            b.append(icon(os.path.join(OUR_ICONS, fname), x + 20, y, 23))
-            b.append(text(x + 42, y, label, 15, TEAL_DARK, 600, "start"))
-            x += cw + 14
-    save("banner.svg", svg(w, h, "".join(b),
-                           "orange_gualbe_ts: utilidades de series temporales para Orange"))
 
 
 # ---------------------------------------------------------------- flujo
@@ -535,7 +511,6 @@ def capturas():
 
 
 if __name__ == "__main__":
-    banner()
     flujo()
     lag_lead()
     ventanas()

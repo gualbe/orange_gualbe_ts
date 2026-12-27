@@ -4,13 +4,15 @@
 
 import os
 
+from .._manuales import registra
+
 NAME = "Utilidades de Series Temporales"
 DESCRIPTION = "Widgets de utilidades para preparar y transformar series temporales."
 ICON = "icons/category.svg"
 BACKGROUND = "#3EA6A6"
 
 # Ruta absoluta a la documentacion HTML generada con Sphinx a partir de las
-# fuentes en doc/ (ver README: "Ayuda de los widgets"). Se empaqueta DENTRO
+# fuentes en doc/ (ver DESARROLLO.md). Se empaqueta DENTRO
 # del propio paquete (orangecontrib/orange_gualbe_ts/_help/html) para que
 # funcione igual en instalacion editable que instalado desde PyPI - una ruta
 # fuera del paquete solo existiria en este checkout de desarrollo, no en el
@@ -24,3 +26,6 @@ _HELP_DIR = os.path.normpath(
 WIDGET_HELP_PATH = (
     (_HELP_DIR + os.sep, None),
 )
+
+# El manual de usuario, en Help → Add-on User Manuals
+registra(NAME)

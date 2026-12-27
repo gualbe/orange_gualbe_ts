@@ -25,7 +25,7 @@ PAQUETE = os.path.join(REPO, "orangecontrib", "orange_gualbe_ts")
 ASSETS, MANUAL = os.path.join(REPO, "assets"), os.path.join(REPO, "manual")
 ICONOS = os.path.join(PAQUETE, "widgets", "icons")
 EJERCICIOS, TUTORIALES = os.path.join(MANUAL, "ejercicios"), os.path.join(PAQUETE, "tutorials")
-WORD = os.path.join(MANUAL, "Manual_usuario_orange_gualbe_ts.docx")
+PDF = os.path.join(MANUAL, "Manual_usuario_orange_gualbe_ts.pdf")
 CM = 48     # px de pantalla por cada cm del Word
 ESQUEMAS = ("flujo", "lag_lead", "prediccion", "ventanas")      # en la web, en vectorial
 
@@ -45,7 +45,7 @@ CONFIG = dict(
                 "Flujo de Orange con los cuatro widgets del add-on"),
         datos=[f"Versión {VERSION}", FECHA, "Gualberto Asencio Cortés"],
         empezar="capítulo 1"),
-    descargas=[("Descargar PDF", WORD[:-4] + "pdf"), ("Descargar Word", WORD)],
+    descargas=[("Descargar PDF", PDF)],
     enlaces=[("Código en GitHub", "https://github.com/gualbe/orange_gualbe_ts"),
              ("Paquete en PyPI", "https://pypi.org/project/orange-gualbe-ts/")],
     url_publica="https://gualbe.github.io/orange_gualbe_ts/")

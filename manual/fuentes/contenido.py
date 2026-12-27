@@ -12,7 +12,7 @@ import os
 
 from recetas import RECETAS
 
-VERSION, FECHA = "0.4.0", "Diciembre de 2026"
+VERSION, FECHA = "0.5.0", "Diciembre de 2026"
 TITULO = "Manual de usuario de orange_gualbe_ts"
 
 
@@ -164,6 +164,8 @@ def contenido(m, imagenes):
           "borde izquierdo de B.",
           "Para **abrir un widget**, haz doble clic en él. Para ver su ayuda, pulsa **F1** o "
           "el botón «?» de su esquina inferior izquierda.",
+          "**Este manual** se abre también desde Orange: menú «Help» → «Add-on User Manuals» → "
+          "«Utilidades de Series Temporales». Es la versión web, así que hace falta conexión.",
           "Los decimales llevan coma en el texto, pero Orange usa **punto**: en las "
           "expresiones escribe `0.7`, no 0,7.")
     aviso("consejo", "Todo cambio en un widget de Orange se propaga a los que van detrás. En "
@@ -891,4 +893,6 @@ def contenido(m, imagenes):
           "Paquete: https://pypi.org/project/orange-gualbe-ts/",
           "Orange: https://orangedatamining.com",
           "Ayuda de cada widget, dentro de Orange: tecla **F1**.",
+          "Este manual, dentro de Orange: «Help» → «Add-on User Manuals» → «Utilidades de "
+          "Series Temporales».",
           "Flujos de ejemplo, dentro de Orange: «Help» → «Example Workflows».")

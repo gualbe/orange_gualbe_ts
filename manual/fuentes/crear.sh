@@ -1,6 +1,7 @@
 #!/bin/zsh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Rehace el manual (Word, PDF y web) a partir de las imágenes y cifras de una carpeta.
+# Rehace el manual (PDF y web) a partir de las imágenes y cifras de una carpeta. Hace también el
+# Word del que sale el PDF y con el que se compara la web: se queda en este equipo, no se sube.
 #   1. $ORANGE manual/fuentes/ejercicios.py IMAGENES   (monta y ejecuta los flujos)
 #   2. $ORANGE manual/fuentes/graficos.py IMAGENES     (gráficos y esquemas)
 #   3. QT_QPA_PLATFORM=cocoa $ORANGE assets/generar_ejemplos.py --imagenes IMAGENES
@@ -29,7 +30,7 @@ for pasada in 1 2; do
 done
 cp "$TMP/$NOMBRE.docx" "$TMP/$NOMBRE.pdf" "$DESTINO/"
 fi
-# al final: la web ofrece el Word y el PDF recién hechos
+# al final: la web ofrece el PDF recién hecho
 "$PYDOCX" -B manual_web.py "$IMAGENES"
 "$PYDOCX" -B web/comprobar.py
 ls -lh "$DESTINO"/$NOMBRE.*
