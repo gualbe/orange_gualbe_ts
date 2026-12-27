@@ -137,8 +137,15 @@ Antes de tocar widgets, ayuda o empaquetado lee
   `icons/`) y `tutorials/` (los ejemplos, generados).
 - `doc/`: fuentes Sphinx; HTML en `orangecontrib/orange_gualbe_ts/_help/html`
   (ignorado en git). No la confundas con `docs/`, la web del manual.
-- `assets/`: imágenes del README, regenerables con
-  `python assets/generar_imagenes.py --capturas`, y los scripts de los ejemplos.
+- `_manuales.py` (en el paquete, común): añade el manual al menú Help → Add-on User
+  Manuals. Lo llama `widgets/__init__.py` con `registra(NAME)`.
+- `README.md`: en inglés y español, con el formato común
+  (`../orange-hub/conocimiento/presentacion.md`; lo comprueba `probar.sh`). Lo de
+  construir, probar y publicar está en `DESARROLLO.md`; el detalle de cada widget, en su
+  ayuda y en el manual.
+- `assets/`: la cabecera del README (`python3 assets/cabecera.py`, común), los esquemas y
+  las capturas (`python assets/generar_imagenes.py --capturas`) y los scripts de los
+  ejemplos. El README solo usa `banner.svg` y `flujo.svg`; los demás esquemas, el manual.
 - `manual/` y `docs/`: el manual de usuario (ver abajo). No viajan en el paquete.
 - `tests/`: uno por widget o núcleo. Importan primero `comun.py`, que usa el código
   del repo, aísla los ajustes de los widgets y fija los bloques de conversión en
@@ -152,6 +159,7 @@ Antes de tocar widgets, ayuda o empaquetado lee
   - `test_regressionmodel.py`: Predicción frente a un cálculo a mano, sin fuga
     (también con huecos y dentro de `model_evaluation`), learner, avisos, ajustes y
     Data Sampler real.
+  - `test_manuales.py` (común): la entrada del menú Help, con la ventana real de Orange.
   - `test_ejemplos.py`: abre los ejemplos y contrasta lo que dicen sus notas.
     `comprobar_wheel_ejemplos.py <whl>` los abre desde el wheel (no lo pasa `probar.sh`).
 
@@ -162,8 +170,10 @@ describen en `assets/generar_ejemplos.py` y se rehacen con el Python de **Orange
 (los guardados con la 3.41 no valdrían para la 3.40). Sus cifras están en las notas del
 lienzo, en `test_ejemplos.py` y en el manual: si cambia una, cambian las tres.
 
-## Manual de usuario (`manual/`: Word y PDF; `docs/`: web)
+## Manual de usuario (`manual/`: PDF; `docs/`: web)
 
+- El Word solo se queda en este equipo (`*.docx`, en `.gitignore`): de él sale el PDF y con
+  él se compara la web. No lo subas ni lo pongas en las descargas.
 - Todo el texto está en `manual/fuentes/contenido.py`, junto con `VERSION` y `FECHA`.
   `maqueta.py` lo pasa a Word y `manual_web.py` a HTML. Cada widget añade en la web su
   `.rst` de `doc/`: si cambia la ayuda, rehaz la web.
@@ -197,7 +207,8 @@ con una mezcla de ARIMA, VAR y `RegressionForecaster`.
 ## Ficheros comunes con los otros add-ons
 
 Iguales en todos salvo el nombre del paquete: `.github/workflows/publish.yml`,
-`.gitignore`, `LICENSE`, `doc/conf.py` (salvo idioma y estáticos), la estructura de
+`.gitignore`, `LICENSE`, `_manuales.py`, `tests/test_manuales.py`, `assets/cabecera.py`,
+`doc/conf.py` (salvo idioma y estáticos), la estructura de
 `pyproject.toml`, la cabecera de `widgets/__init__.py` (`WIDGET_HELP_PATH`),
 `widgets/_concurrent.py` (copia del de toolbox), `assets/ejemplos_lienzo.py`,
 `tests/comprobar_wheel_ejemplos.py`, la primera parte de `tests/test_ejemplos.py` y
@@ -213,7 +224,7 @@ sección `## X.Y.Z (AAAA-MM-DD)` en `CHANGELOG.md` → si cambia un widget, su a
 README (y las imágenes), los ejemplos y el manual → commit en `main` («Descripción (X.Y.Z)») →
 `../orange-hub/scripts/publicar.sh .` (push, release `vX.Y.Z`, CI a PyPI e
 instalación en Orange.app y Orange-Gualbe.app). Los cambios que solo afectan al
-repo (README de GitHub, CLAUDE.md, CHANGELOG, manual) no necesitan versión nueva. Las notas
+repo (DESARROLLO.md, CLAUDE.md, CHANGELOG, manual) no necesitan versión nueva. Las notas
 de instalación mencionan `pip install Orange3-Timeseries orange_gualbe_ts`.
 
 ## Pendientes conocidos
