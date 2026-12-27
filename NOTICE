@@ -108,12 +108,13 @@ No other source code from Orange, Orange3-Timeseries or other projects has
 been copied into this package.
 
 The diagrams in the assets/ folder of the repository, which illustrate the
-README and are not included in the distributed package, embed widget icons
-from Orange Data Mining (File, Data Table, kNN, Tree, Linear Regression and
-Random Forest) and from Orange3-Timeseries (Form Timeseries, ARIMA Model and
-Model Evaluation). Those icons belong to the Bioinformatics Laboratory,
-University of Ljubljana, and are distributed under the GNU General Public
-License, version 3 or later, as part of Orange and Orange3-Timeseries.
+README and the user manual and are not included in the distributed package,
+embed widget icons from Orange Data Mining (File, Data Table, kNN, Tree,
+Linear Regression and Random Forest) and from Orange3-Timeseries (Form
+Timeseries, ARIMA Model and Model Evaluation). Those icons belong to the
+Bioinformatics Laboratory, University of Ljubljana, and are distributed under
+the GNU General Public License, version 3 or later, as part of Orange and
+Orange3-Timeseries.
 
 The user manual (manual/ and its web version in docs/), which is not included
 in the distributed package either, shows screenshots of Orange with its icons,
